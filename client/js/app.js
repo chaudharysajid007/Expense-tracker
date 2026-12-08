@@ -82,7 +82,8 @@ function kharcha() {
     if (!(await sheet((e.reason || 'Kharcha') + ': ' + money(cut) + ' salary se kaatein?', { ok: 'Kaato' }))) return;
     try { await send('/api/pay', { id: e.id, v: state.v }); } catch (err) { toast(err.message, true); }
   } },
-  h('div', { textContent: (i + 1) + '. ' + kharchaLine(e) }),
+  h('span', { className: 'num', textContent: String(i + 1) }),
+  h('div', { className: 'text' }, h('b', { textContent: kharchaLine(e).split(' ')[0] }), ' ' + kharchaLine(e).split(' ').slice(1).join(' ')),
   h('div', null,
     h('button', { textContent: '✎', onclick: async (ev) => {
       ev.stopPropagation();

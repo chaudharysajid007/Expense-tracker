@@ -54,3 +54,7 @@ dialog.sheet.tall { margin-top: 3vh; }
 .sheet .pad { padding: 16px; }
 .sheet .pad .wide { margin: 8px 0 0; }
 .chips button.on { background: var(--main); border-color: var(--main); color: #fff; }
+.row:has(.num) { align-items: center; }
+.row .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); color: var(--mute); font-size: 12px; }
+.row .text { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.row .text b { font-size: 17px; }
