@@ -21,6 +21,7 @@ function checkPin(pin) {
 }
 
 module.exports = (app) => {
+  module.exports.checkPin = checkPin;
   app.get('/api/diary', async (req, res) => {
     const before = isDate(req.query.before) ? req.query.before : '9999-99-99';
     const rows = await (await notes()).find({ _id: { $lt: before } }).sort({ _id: -1 }).limit(30).toArray();

@@ -68,11 +68,31 @@ app.post('/api/udhaar', async (req, res) => {
 for (const [url, key] of [['/api/expenses/delete', 'pending'], ['/api/udhaar/delete', 'udhaar']]) {
   app.post(url, async (req, res) => {
     const { d, v } = await load();
+    if (key === 'udhaar') require('./diary').checkPin(req.body.pin);
     d[key] = d[key].filter((e) => e.id !== req.body.id);
     await save(d, v);
     res.json({ ok: true });
   });
 }
+
+// banda: hisaab clear (history rahe) ya poora delete. Dono code se
+app.post('/api/udhaar/clear', async (req, res) => {
+  require('./diary').checkPin(req.body.pin);
+  const { d, v } = await load();
+  const total = d.udhaar.filter((u) => u.person === req.body.person).reduce((t, u) => t + u.sign * u.amount, 0);
+  check(total, 'Hisaab pehle hi clear hai');
+  d.udhaar.push({ id: d.nextId++, date: today(), person: req.body.person, amount: Math.abs(total), sign: -Math.sign(total), note: 'Hisaab clear' });
+  await save(d, v);
+  res.json({ ok: true });
+});
+
+app.post('/api/udhaar/remove-person', async (req, res) => {
+  require('./diary').checkPin(req.body.pin);
+  const { d, v } = await load();
+  d.udhaar = d.udhaar.filter((u) => u.person !== req.body.person);
+  await save(d, v);
+  res.json({ ok: true });
+});
 
 app.post('/api/salary', async (req, res) => {
   const { salary } = req.body;

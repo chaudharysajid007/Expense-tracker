@@ -129,7 +129,7 @@ function personPage() {
     card(e.id && h('p', { textContent: 'Edit: qism wala button dabayein' }), amount, note, date, h('div', { className: 'buttons' },
       button('+ Udhaar', save(1), 'main'), button('− Waapis', save(-1), 'main'), button('Sirf note', save(0))),
       e.id && h('div', { className: 'buttons' },
-        button('Delete', async () => { if (confirm('Delete karein?')) await send('/api/udhaar/delete', { id: e.id }); }, 'danger'),
+        button('Delete', async () => { const pin = prompt('Delete ke liye code likhein'); if (pin) await send('/api/udhaar/delete', { id: e.id, pin }); }, 'danger'),
         button('Cancel', () => { editing = null; draw(); }))),
     card(newTotal, button('Set', async () => {
       const text = newTotal.value.trim();
@@ -138,6 +138,18 @@ function personPage() {
       const diff = target - total;
       if (diff) await send('/api/udhaar', { person, sign: Math.sign(diff), amount: Math.abs(diff), note: 'Total haath se set kiya' });
     })),
+    log.length && h('div', { className: 'buttons' },
+      button('Hisaab clear', async () => {
+        const pin = prompt(person + ' ka hisaab 0 karne ke liye code likhein');
+        if (pin) await send('/api/udhaar/clear', { person, pin });
+      }),
+      button('Banda delete', async () => {
+        const pin = prompt(person + ' aur us ki ' + log.length + ' entries HAMESHA ke liye delete hongi. Code likhein');
+        if (!pin) return;
+        await api('/api/udhaar/remove-person', { person, pin });
+        person = null; editing = null;
+        await load();
+      }, 'danger')),
   ];
 }
 
