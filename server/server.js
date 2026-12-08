@@ -21,7 +21,7 @@ const walletOf = (d) => sum(d.salaries, 'salary') - sum(d.archive, 'amount');
 
 app.get('/api/state', async (req, res) => {
   const { d, v } = await load();
-  res.json({ v, pending: d.pending, udhaar: d.udhaar, wallet: walletOf(d), lastSalary: d.salaries.at(-1) });
+  res.json({ v, pending: d.pending, udhaar: d.udhaar, wallet: walletOf(d), lastSalary: d.salaries.at(-1), canUndo: Boolean(d.lastAuto) });
 });
 
 app.post('/api/parse', async (req, res) => {
@@ -125,6 +125,47 @@ app.post('/api/pay', async (req, res) => {
   e.amount -= cut;
   d.archive.push({ ...e, amount: cut, settledOn: today() });
   d.pending = d.pending.filter((x) => x.amount > 0);
+  await save(d, v);
+  res.json({ ok: true });
+});
+
+// neeche (naye) se jitni salary hai utne kharche kaato
+app.post('/api/pay/auto', async (req, res) => {
+  require('./diary').checkPin(req.body.pin);
+  const { d, v } = await load();
+  check(req.body.v === v, 'Data badal chuka hai, page refresh karein');
+  let wallet = walletOf(d);
+  check(wallet > 0 && d.pending.length, 'Kaatne ko kuch nahi');
+  const batch = d.nextId++;
+  for (let i = d.pending.length - 1; i >= 0 && wallet > 0; i--) {
+    const e = d.pending[i];
+    const cut = Math.min(wallet, e.amount);
+    wallet -= cut;
+    e.amount -= cut;
+    d.archive.push({ ...e, amount: cut, settledOn: today(), auto: batch });
+  }
+  d.pending = d.pending.filter((e) => e.amount > 0);
+  d.lastAuto = batch;
+  await save(d, v);
+  res.json({ ok: true });
+});
+
+// aakhri auto katoti ulta do
+app.post('/api/pay/auto/undo', async (req, res) => {
+  require('./diary').checkPin(req.body.pin);
+  const { d, v } = await load();
+  const batch = d.lastAuto;
+  check(batch, 'Wapas lene ko kuch nahi');
+  const old = d.pending.filter((e) => e.id < batch);
+  const added = d.pending.filter((e) => e.id > batch); // katoti ke baad aaye
+  for (const { amount, settledOn, auto, ...entry } of d.archive.filter((a) => a.auto === batch).reverse()) {
+    const line = old.find((e) => e.id === entry.id);
+    if (line) line.amount += amount;
+    else old.push({ ...entry, amount });
+  }
+  d.pending = [...old, ...added];
+  d.archive = d.archive.filter((a) => a.auto !== batch);
+  delete d.lastAuto;
   await save(d, v);
   res.json({ ok: true });
 });

@@ -58,3 +58,5 @@ dialog.sheet.tall { margin-top: 3vh; }
 .row .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); color: var(--mute); font-size: 12px; }
 .row .text { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
 .row .text b { font-size: 17px; }
+.card .wide { margin: 8px 0 0; }
+.sheet p { white-space: pre-line; max-height: 35vh; overflow-y: auto; }

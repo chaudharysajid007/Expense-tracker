@@ -73,6 +73,19 @@ function expenseForm(e) {
 const BANKS = { Meezan: 'mb', Easypaisa: 'ep', JazzCash: 'jc', HBL: 'hbl', Askari: 'askari' };
 const kharchaLine = (e) => [(e.amount >= 10000 ? e.amount.toLocaleString('en-US') : e.amount) + 'rs', e.reason, BANKS[e.channel]].filter(Boolean).join(' ');
 
+async function autoCut() {
+  let wallet = state.wallet;
+  const lines = [];
+  for (let i = state.pending.length - 1; i >= 0 && wallet > 0; i--) {
+    const e = state.pending[i];
+    const cut = Math.min(wallet, e.amount);
+    wallet -= cut;
+    lines.push((i + 1) + '. ' + kharchaLine(e) + (cut < e.amount ? '  (' + cut + ' kategi, ' + (e.amount - cut) + ' baqi)' : ''));
+  }
+  const pin = await askPin(money(state.wallet - wallet) + ' kategi:\n\n' + lines.join('\n') + '\n\nHaan ke liye code');
+  if (pin) await send('/api/pay/auto', { v: state.v, pin });
+}
+
 function kharcha() {
   const total = state.pending.reduce((t, e) => t + e.amount, 0);
   const line = input('1875rs mb idc');
@@ -105,7 +118,12 @@ function kharcha() {
       const salary = amountOf(salaryInput.value);
       if (!salary) throw new Error('Salary likhein');
       await send('/api/salary', { salary });
-    }, 'main'), last && button('Aakhri salary hatao', async () => {
+    }, 'main'),
+    state.wallet > 0 && state.pending.length > 0 && button('Auto kaato', autoCut, 'main wide'),
+    state.canUndo && button('Auto katoti wapas lo', async () => {
+      const pin = await askPin('Aakhri auto katoti wapas lene ke liye code');
+      if (pin) await send('/api/pay/auto/undo', { pin });
+    }, 'wide'), last && button('Aakhri salary hatao', async () => {
       if (await sheet(money(last.salary) + ' (' + shortDate(last.date) + ') hatayein?', { ok: 'Hatao', danger: true })) await send('/api/salary/undo', {});
     }, 'danger')),
     button('Logout', async () => { await api('/api/logout', {}); showLogin(); }),
