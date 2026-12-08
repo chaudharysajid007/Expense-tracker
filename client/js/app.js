@@ -111,11 +111,30 @@ function people() {
   ];
 }
 
-// us bande ko bhejne ke liye, is liye alfaaz us ki taraf se
-async function copyHistory(name, log, total) {
-  const lines = log.map((u) => title(u.date) + (u.sign ? '  ' + (u.sign > 0 ? '+ ' : '− ') + money(u.amount) : '') + (u.note ? '  ' + u.note : ''));
-  const end = total > 0 ? 'Aap ne dene hain: ' + money(total) : total < 0 ? 'Mere paas aap ke: ' + money(-total) : 'Hisaab clear hai';
-  await navigator.clipboard.writeText(['*Udhaar hisaab: ' + name + '*', title(today()) + ' tak', '', ...lines, '', '*' + end + '*'].join('\n'));
+// history aap ke apne andaaz mein: har entry ke neeche "Ab ..." wala hisaab
+function historyText(name, log) {
+  const who = name.charAt(0).toUpperCase() + name.slice(1);
+  const when = (d) => ' (' + Number(d.slice(8)) + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(d.slice(5, 7)) - 1] + d.slice(2, 4) + ')';
+  const out = [];
+  let total = 0;
+  for (const u of log) {
+    if (!u.sign) { out.push(u.note + when(u.date), ''); continue; }
+    total += u.sign * u.amount;
+    const rs = u.amount + 'rs';
+    // note mein rakam pehle se likhi ho to dobara na lagao
+    const hasAmount = (u.note.match(TOKEN) || []).map(normal).includes(String(u.amount));
+    let first = hasAmount ? u.note
+      : u.sign > 0 ? (u.note || who + ' ny udhaar liya') + ' ' + rs
+        : who + ' ny ' + rs + ' diye' + (u.note ? ' - ' + u.note : '');
+    if (u.note === 'Hisaab clear') first = 'Hisaab clear kr diya';
+    if (u.note !== 'Total haath se set kiya') out.push(first + when(u.date));
+    out.push((total > 0 ? 'Ab ' + who + ' ny mujhy ' + total + 'rs deny hai' : total < 0 ? 'Ab mery paas ' + who + ' ky ' + -total + 'rs hai' : 'Ab hisaab clear hai') + when(u.date), '');
+  }
+  return out.join('\n').trim();
+}
+
+async function copyHistory(name, log) {
+  await navigator.clipboard.writeText(historyText(name, log));
   toast('History copy ho gayi');
 }
 
