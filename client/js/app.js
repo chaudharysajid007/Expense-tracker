@@ -169,7 +169,9 @@ function personPage() {
       const target = amountOf(text.replace(/^-/, '')) * (text.startsWith('-') ? -1 : 1);
       if (!target && text !== '0') throw new Error('Total likhein');
       const diff = target - total;
-      if (diff) await send('/api/udhaar', { person, sign: Math.sign(diff), amount: Math.abs(diff), note: 'Total haath se set kiya' });
+      if (!diff) return;
+      const pin = await askPin(person + ' ka total badalne ke liye code');
+      if (pin) await send('/api/udhaar', { person, sign: Math.sign(diff), amount: Math.abs(diff), note: 'Total haath se set kiya', pin });
     })),
     log.length && button('📋 History copy karo', () => copyHistory(person, log, total), 'main wide'),
     log.length && h('div', { className: 'buttons' },

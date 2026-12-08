@@ -57,6 +57,7 @@ app.post('/api/udhaar', async (req, res) => {
   const name = String(person || '').trim().toLowerCase();
   const amount = sign === 0 ? 0 : req.body.amount;
   check(name, 'Naam nahi mila');
+  if (!id && note === 'Total haath se set kiya') require('./diary').checkPin(req.body.pin);
   check([1, -1, 0].includes(sign), 'Qism ghalat');
   check(sign === 0 ? String(note).trim() : validAmount(amount), sign === 0 ? 'Note likhein' : 'Rakam theek nahi');
   const { d, v } = await load();
