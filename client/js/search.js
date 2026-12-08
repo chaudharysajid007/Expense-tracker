@@ -17,7 +17,7 @@ async function searchPage() {
       if (mine !== turn) return;
       const forms = r.forms || [];
       list.append(...r.results.map((x) => h('div', { className: 'card', onclick: () => {
-        if (x.type === 'diary') return openNote(x.date, x.onDate ? '' : query);
+        if (x.type === 'diary') return openNote(x.date, query);
         fromSearch = true; tab = x.type; person = x.person || null; load();
       } }, h('div', { className: 'mute', textContent: (x.date ? title(x.date) + ' · ' : '') + x.type }),
         h('div', null, mark(x.text, (t) => forms.some((f) => t.startsWith(f)))))));

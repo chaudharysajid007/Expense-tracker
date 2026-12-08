@@ -92,6 +92,12 @@ async function openNote(date, query = '') {
   if (first) first.scrollIntoView({ block: 'center' });
 }
 
+function matcher(text, dict) {
+  const typed = (text.match(TOKEN) || []).map(normal);
+  const mains = typed.map((w) => dict[w] || w);
+  return { typed, matches: (t) => mains.includes(dict[t] || t) || typed.some((w) => t.startsWith(w)) };
+}
+
 // ---------- parhne wala mode ----------
 async function readNote(date, note, query) {
   $('tabs').hidden = false;
@@ -111,9 +117,7 @@ async function readNote(date, note, query) {
     count.textContent = (at + 1) + ' / ' + marks.length;
   };
   const show = () => {
-    const typed = (find.value.match(TOKEN) || []).map(normal);
-    const mains = typed.map((w) => dict[w] || w);
-    const matches = (t) => mains.includes(dict[t] || t) || typed.some((w) => t.startsWith(w));
+    const { typed, matches } = matcher(find.value, dict);
     heading.replaceChildren(...mark(note.heading, matches));
     let block = false; // ## ke neeche wali lines
     body.replaceChildren(...note.body.split('\n').flatMap((line) => {
@@ -138,7 +142,7 @@ async function readNote(date, note, query) {
       if (!pin) return;
       await api('/api/unlock', { pin });
     }
-    editNote(date, note, pin);
+    editNote(date, note, pin, find.value, at);
   });
 
   $('app').replaceChildren(
@@ -149,7 +153,7 @@ async function readNote(date, note, query) {
 }
 
 // ---------- likhne wala mode ----------
-function editNote(date, note, pin = '') {
+function editNote(date, note, pin = '', query = '', start = 0) {
   const key = 'draft-' + date;
   const before = draftOf(date); // pichli dafa ka reh gaya
   const heading = h('textarea', { className: 'head', rows: 1, placeholder: 'Khaas baatein (bill + jumma + baji ...)', value: note.heading,
@@ -157,6 +161,33 @@ function editNote(date, note, pin = '') {
   const body = h('textarea', { className: 'story', placeholder: 'Aaj ki kahani...', value: note.body });
   const status = h('div', { className: 'mute' });
   let dirty = false, done = false, timer, chain = Promise.resolve();
+
+  const find = input('Is din mein dhoondo', query);
+  const count = h('span', { className: 'mute' });
+  const layers = [heading, body].map((area) => {
+    const back = h('div', { className: 'back' });
+    return { area, back, box: h('div', { className: 'hl ' + area.className }, back, area) };
+  });
+  let dict = {}, marks = [], at = start;
+  const current = () => {
+    marks.forEach((m, i) => m.classList.toggle('now', i === at));
+    count.textContent = !find.value.trim() ? '' : marks.length ? (at + 1) + ' / ' + marks.length : 'nahi mila';
+  };
+  const paint = () => {
+    const { typed, matches } = matcher(find.value, dict);
+    for (const { area, back } of layers) back.replaceChildren(...(typed.length ? [...mark(area.value, matches), ' '] : []));
+    marks = layers.flatMap(({ back }) => [...back.querySelectorAll('mark')]);
+    at = Math.min(at, Math.max(0, marks.length - 1));
+    current();
+  };
+  const jump = () => marks[at]?.scrollIntoView({ block: 'center' });
+  const go = (step) => {
+    if (!marks.length) return;
+    at = (at + step + marks.length) % marks.length;
+    current();
+    jump();
+  };
+  find.oninput = () => { at = 0; paint(); };
 
   // pehle phone mein, phir database mein
   const store = () => {
@@ -173,7 +204,7 @@ function editNote(date, note, pin = '') {
     try {
       const r = await push(date, pin);
       if (r) note.v = r.v;
-      if (r?.merged) { heading.value = r.merged.heading; body.value = r.merged.body; }
+      if (r?.merged) { heading.value = r.merged.heading; body.value = r.merged.body; paint(); }
       status.textContent = 'Database mein save ho gaya ✓';
     } catch (e) {
       dirty = true;
@@ -183,6 +214,7 @@ function editNote(date, note, pin = '') {
   const changed = () => {
     dirty = true;
     status.textContent = 'Likh rahe hain...';
+    paint();
     store();
     clearTimeout(timer);
     timer = setTimeout(save, 1500);
@@ -197,21 +229,25 @@ function editNote(date, note, pin = '') {
   flush.date = date;
 
   $('app').replaceChildren(
-    h('div', { className: 'buttons topbar' },
+    h('div', { className: 'readbar' }, h('div', { className: 'buttons' },
       button('← Wapas', async () => { await save(); if (!dirty || offline) { flush = null; if (offline) offlineHome(); else draw(); } }),
       button('Done ✓', async () => {
         if (!(heading.value + body.value).trim()) throw new Error('Note khali hai');
         if (!(await sheet('Din mukammal? Note lock ho jayega.', { ok: 'Done' }))) return;
         done = dirty = true;
         await save();
-        if (!dirty) await openNote(date);
+        if (!dirty) await openNote(date, find.value.trim());
         else if (offline) { flush = null; offlineHome(); }
       }, 'main')),
-    h('div', { className: 'editor' }, h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), heading, body, status,
+      h('div', { className: 'findbar' }, find,
+        h('button', { textContent: '▲', onclick: () => go(-1) }), h('button', { textContent: '▼', onclick: () => go(1) }), count)),
+    h('div', { className: 'editor' }, h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), ...layers.map((l) => l.box), status,
       h('div', { className: 'buttons' },
         button('Select kiya lafz jodo', () => linkWord(body)))));
 
   $('tabs').hidden = true; // likhte waqt poori screen
+  paint();
+  api('/api/dict').then((d) => { dict = d; paint(); }).catch(() => {}).then(() => { if (query) jump(); });
 
   // net band hone se jo reh gaya tha
   const draft = before;
