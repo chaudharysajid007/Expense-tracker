@@ -19,6 +19,7 @@ button.danger { color: var(--red); }
 .row:last-child { border: 0; }
 .row b { white-space: nowrap; }
 .picked { background: var(--soft); border-radius: 10px; }
+textarea { width: 100%; min-height: 55vh; font: inherit; line-height: 1.6; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
 .name { text-transform: capitalize; }
 nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--card); border-top: 1px solid var(--line); }
 nav[hidden] { display: none; }

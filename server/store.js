@@ -33,4 +33,4 @@ async function save(d, v) {
   if (!r.matchedCount) throw new Error('Data badal chuka hai, page refresh karein');
 }
 
-module.exports = { load, save };
+module.exports = { load, save, encrypt, decrypt };

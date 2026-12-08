@@ -11,6 +11,7 @@ const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const app = express();
 app.use(express.json());
 require('./auth')(app);
+require('./diary')(app);
 
 // jama salary = saari salary - ab tak jo kaata
 const sum = (list, key) => list.reduce((t, e) => t + e[key], 0);

@@ -46,9 +46,10 @@ function showLogin() {
 
 function draw() {
   $('tabs').hidden = false;
-  $('tabs').replaceChildren(...['kharcha', 'udhaar'].map((t) =>
-    h('button', { textContent: t === 'kharcha' ? 'Kharcha' : 'Udhaar', className: tab === t ? 'on' : '',
+  $('tabs').replaceChildren(...['diary', 'kharcha', 'udhaar'].map((t) =>
+    h('button', { textContent: t[0].toUpperCase() + t.slice(1), className: tab === t ? 'on' : '',
       onclick: () => { tab = t; person = null; editing = null; salary = 0; picked = []; draw(); } })));
+  if (tab === 'diary') return diaryList();
   const page = tab === 'kharcha' ? kharcha() : person ? personPage() : people();
   $('app').replaceChildren(...page.filter(Boolean));
 }
