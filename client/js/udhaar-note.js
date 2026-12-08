@@ -54,14 +54,13 @@ async function udhaarInNote(date, body, saveNote) {
 }
 
 async function addUdhaar(date, body, saveNote, at) {
-  const all = (await api('/api/state')).udhaar;
+  const all = (await getMoney()).udhaar;
   const got = await udhaarSheet([...new Set(all.map((u) => u.person))]);
   if (!got) return;
   const mine = all.filter((u) => u.person === got.person);
   const same = mine.some((u) => u.date === date && u.sign === got.sign && u.amount === got.amount);
   if (same && !(await sheet('Yeh entry is din pehle se hai. Phir bhi daalein?'))) return;
-  await api('/api/udhaar', { ...got, date });
-  state = await api('/api/state');
+  addMoney('/api/udhaar', { ...got, date });
   const before = mine.filter((u) => u.date <= date).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   const block = udhaarBlock(got.person, before, { ...got, date }) + '\n';
   // ## wali jagah par, warna aakhir mein

@@ -33,7 +33,7 @@ async function api(url, body) {
   if (!r.ok) throw new Error(j.error || 'Error');
   return j;
 }
-async function load() { state = await api('/api/state'); draw(); }
+async function load() { state = await api('/api/state'); keep('money', { pending: state.pending, udhaar: state.udhaar }); draw(); }
 async function send(url, body) { await api(url, body); editing = null; await load(); }
 
 // "2k", "10,000rs", "2 lakh" sab chalte hain
@@ -154,7 +154,7 @@ function kharcha() {
     last && button('Aakhri salary hatao', async () => {
       if (await sheet(money(last.salary) + ' (' + shortDate(last.date) + ') hatayein?', { ok: 'Hatao', danger: true })) await send('/api/salary/undo', {});
     }, 'danger wide'),
-    button('Logout', async () => { await api('/api/logout', {}); Object.keys(localStorage).forEach((k) => k.startsWith('note-') && localStorage.removeItem(k)); showLogin(); }, 'wide'),
+    button('Logout', async () => { await api('/api/logout', {}); Object.keys(localStorage).forEach((k) => (k.startsWith('note-') || k === 'money') && localStorage.removeItem(k)); showLogin(); }, 'wide'),
   ];
 }
 

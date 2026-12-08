@@ -40,21 +40,22 @@ function upsert(d, list, id, entry) {
 }
 
 app.post('/api/expenses', async (req, res) => {
-  const { id, amount, channel = '', reason = '', date } = req.body;
+  const { id, amount, channel = '', reason = '', date, uid } = req.body;
   if (id) require('./diary').checkPin(req.body.pin); // purani line badalna = code
   const name = String(channel).trim();
   const bank = name ? CHANNELS[name.toLowerCase()] : '';
   check(validAmount(amount), 'Rakam theek nahi');
   check(bank !== undefined, 'Bank: mb, ep, jc, hbl, askari ya khali. Cash yahan nahi aata.');
   const { d, v } = await load();
-  upsert(d, d.pending, id, { date: validDate(date) ? date : id ? '' : today(), amount, channel: bank, reason: String(reason) });
+  if (uid && [...d.pending, ...d.archive].some((e) => e.uid === uid)) return res.json({ ok: true });
+  upsert(d, d.pending, id, { date: validDate(date) ? date : id ? '' : today(), amount, channel: bank, reason: String(reason), ...(uid && { uid }) });
   await save(d, v);
   res.json({ ok: true });
 });
 
 // sign: 1 jama, -1 minus, 0 sirf note
 app.post('/api/udhaar', async (req, res) => {
-  const { id, person, sign, note = '', date } = req.body;
+  const { id, person, sign, note = '', date, uid } = req.body;
   const name = String(person || '').trim().toLowerCase();
   const amount = sign === 0 ? 0 : req.body.amount;
   check(name, 'Naam nahi mila');
@@ -62,7 +63,8 @@ app.post('/api/udhaar', async (req, res) => {
   check([1, -1, 0].includes(sign), 'Qism ghalat');
   check(sign === 0 ? String(note).trim() : validAmount(amount), sign === 0 ? 'Note likhein' : 'Rakam theek nahi');
   const { d, v } = await load();
-  upsert(d, d.udhaar, id, { date: validDate(date) ? date : today(), person: name, amount, sign, note: String(note) });
+  if (uid && d.udhaar.some((e) => e.uid === uid)) return res.json({ ok: true });
+  upsert(d, d.udhaar, id, { date: validDate(date) ? date : today(), person: name, amount, sign, note: String(note), ...(uid && { uid }) });
   await save(d, v);
   res.json({ ok: true });
 });

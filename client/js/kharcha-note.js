@@ -34,11 +34,10 @@ async function kharchaInNote(date, body, saveNote) {
   try {
     const got = await kharchaSheet();
     if (got) {
-      const { pending } = await api('/api/state');
+      const { pending } = await getMoney();
       const same = pending.some((e) => e.date === date && e.amount === got.amount && e.reason === got.reason);
       if (!same || (await sheet('Yeh kharcha is din pehle se hai. Phir bhi daalein?'))) {
-        await api('/api/expenses', { ...got, date });
-        state = await api('/api/state');
+        addMoney('/api/expenses', { ...got, date });
         const line = '*' + [got.amount + 'rs', got.channel, got.reason].filter(Boolean).join(' ') + '\n';
         const head = body.value.slice(0, at - 2); // ** hata kar wahin likho
         body.value = head + line + body.value.slice(at).replace(/^\n/, '');

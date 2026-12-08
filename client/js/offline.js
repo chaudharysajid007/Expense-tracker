@@ -47,6 +47,7 @@ const push = (date, pin) => (queue = queue.catch(() => {}).then(() => pushNow(da
 
 async function sync() {
   if (flush) await flush();
+  await sendMoney().catch(() => {});
   let sent = 0;
   for (const date of pending()) {
     if (date === flush?.date || draftOf(date).stuck) continue; // code wala note khud kholna hoga
@@ -56,10 +57,11 @@ async function sync() {
 }
 addEventListener('online', sync);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
-setInterval(() => { if (offline || pending().length) sync(); }, 15000);
+setInterval(() => { if (offline || pending().length || waitingMoney().length) sync(); }, 15000);
 
 function pendingCard() {
-  return pending().length > 0 && card(h('div', { className: 'mute', textContent: 'Sirf phone mein hai, database mein nahi:' }),
+  const money = waitingMoney().length;
+  return (pending().length > 0 || money > 0) && card(money > 0 && h('div', { textContent: money + ' kharcha/udhaar entry bhejna baqi' }),h('div', { className: 'mute', textContent: 'Sirf phone mein hai, database mein nahi:' }),
     pending().map((d) => h('button', { className: 'wide', textContent: title(d), onclick: () => openNote(d) })));
 }
 
@@ -70,3 +72,37 @@ function offlineHome() {
     pendingCard(),
     button('Dobara koshish karo', async () => { await sync(); await load(); }, 'wide')].filter(Boolean));
 }
+
+const waitingMoney = () => { try { return JSON.parse(localStorage.getItem('queue')) || []; } catch { return []; } };
+const cachedMoney = () => { try { return JSON.parse(localStorage.getItem('money')); } catch { return null; } };
+
+// database wala (ya aakhri copy) + jo abhi bhejna baqi hai
+async function getMoney() {
+  let m = null;
+  if (!offline && navigator.onLine) {
+    try { m = await api('/api/state'); keep('money', { pending: m.pending, udhaar: m.udhaar }); } catch (e) { if (!e.offline) throw e; }
+  }
+  m = m || cachedMoney() || { pending: [], udhaar: [] };
+  const extra = (url) => waitingMoney().filter((q) => q.url === url).map((q, i) => ({ ...q.body, id: 1e12 + i }));
+  return { pending: [...m.pending, ...extra('/api/expenses')], udhaar: [...m.udhaar, ...extra('/api/udhaar')] };
+}
+
+function addMoney(url, body) {
+  // uid se server do dafa entry nahi banata
+  keep('queue', [...waitingMoney(), { url, body: { ...body, uid: Date.now() + '-' + Math.random().toString(36).slice(2) } }]);
+  sendMoney();
+}
+
+let money_ = Promise.resolve();
+const sendMoney = () => (money_ = money_.catch(() => {}).then(async () => {
+  let sent = 0;
+  for (const q of waitingMoney()) {
+    try { await api(q.url, q.body); } catch (e) { if (e.offline) break; toast(e.message, true); continue; }
+    keep('queue', waitingMoney().filter((x) => x.body.uid !== q.body.uid));
+    sent++;
+  }
+  if (!sent) return;
+  state = await api('/api/state');
+  keep('money', { pending: state.pending, udhaar: state.udhaar });
+  if (!flush && !editing && !$('tabs').hidden && (tab === 'kharcha' || tab === 'udhaar')) draw();
+}));
