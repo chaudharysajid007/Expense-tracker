@@ -1,0 +1,33 @@
+{
+  "pending": [
+    {
+      "id": 1,
+      "date": "2026-12-08",
+      "amount": 1200,
+      "channel": "Meezan",
+      "reason": "kfc"
+    },
+    {
+      "id": 2,
+      "date": "2026-12-08",
+      "amount": 300,
+      "channel": "Online",
+      "reason": "Package "
+    }
+  ],
+  "archive": [],
+  "udhaar": [
+    {
+      "id": 3,
+      "date": "2026-12-08",
+      "person": "baji",
+      "amount": 400,
+      "sign": 1,
+      "note": ""
+    }
+  ],
+  "dict": {
+    "pckg": "package"
+  },
+  "nextId": 4
+}

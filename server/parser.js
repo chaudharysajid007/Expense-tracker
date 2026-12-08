@@ -1,0 +1,37 @@
+const CHANNELS = { mb: 'Meezan', meezan: 'Meezan', ep: 'Easypaisa', easypaisa: 'Easypaisa', jc: 'JazzCash', jazzcash: 'JazzCash', hbl: 'HBL', askari: 'Askari' };
+const UNITS = { k: 1e3, hazar: 1e3, hazaar: 1e3, lac: 1e5, lakh: 1e5 };
+
+function parseAmount(text) {
+  const m = text.match(/(\d[\d,]*(?:\.\d+)?)/);
+  if (!m) return null;
+  let n = parseFloat(m[1].replace(/,/g, ''));
+  let rest = text.slice(m.index + m[0].length);
+  const u = rest.match(/^\s*(k|hazar|hazaar|lac|lakh)(?=rs\b|\b)/i);
+  if (u) { n *= UNITS[u[1].toLowerCase()]; rest = rest.slice(u[0].length); }
+  rest = rest.replace(/^\s*(rs\.?|rupees?|ruppes)\b/i, '');
+  return { amount: Math.round(n), before: text.slice(0, m.index).trim(), after: rest.trim() };
+}
+
+function parseExpense(line, dict) {
+  const p = parseAmount(line);
+  if (!p) return null;
+  const words = (p.before + ' ' + p.after).split(/\s+/).filter(Boolean);
+  let channel = '';
+  const reason = [];
+  for (const w of words) {
+    const k = w.toLowerCase();
+    if (!channel && CHANNELS[k]) channel = CHANNELS[k];
+    else reason.push(dict[k] || w);
+  }
+  return { amount: p.amount, channel, reason: reason.join(' ') };
+}
+
+function parseUdhaar(line, dict) {
+  const p = parseAmount(line);
+  if (!p) return null;
+  const person = p.before.replace(/\s+ne$/i, '').trim().toLowerCase();
+  const note = p.after.split(/\s+/).filter(Boolean).map((w) => dict[w.toLowerCase()] || w).join(' ');
+  return { person, amount: p.amount, note };
+}
+
+module.exports = { parseExpense, parseUdhaar };
