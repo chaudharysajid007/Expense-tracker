@@ -54,7 +54,7 @@ async function openNote(date) {
 
   $('app').replaceChildren(
     button('← Diary', async () => { await save(); if (!dirty) draw(); }),
-    card(h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), heading, body, status));
+    card(h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), heading, body, status, button('Select kiya lafz jodo', () => linkWord(body))));
 
   // net band hone se jo reh gaya tha
   let draft = null;
