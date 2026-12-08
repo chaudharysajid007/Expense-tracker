@@ -6,13 +6,24 @@ async function searchPage() {
   const run = async () => {
     lastQuery = q.value.trim();
     if (!lastQuery) return;
-    out.replaceChildren(h('p', { textContent: 'Dhoond rahe hain...' }));
-    const r = await api('/api/search?q=' + encodeURIComponent(lastQuery));
-    out.replaceChildren(h('p', { className: 'mute', textContent: r.total + ' jagah mila' + (r.total > 100 ? ' (pehle 100)' : '') }),
-      ...r.results.map((x) => h('div', { className: 'card', onclick: () => {
-        if (x.type === 'diary') return openNote(x.date);
+    const count = h('p', { className: 'mute', textContent: 'Dhoond rahe hain...' });
+    const list = h('div');
+    const more = button('Aur dikhao', () => next());
+    let shown = 0;
+    more.hidden = true;
+    out.replaceChildren(count, list, more);
+    async function next() {
+      const r = await api('/api/search?q=' + encodeURIComponent(lastQuery) + '&from=' + shown);
+      const forms = new Set(r.forms);
+      list.append(...r.results.map((x) => h('div', { className: 'card', onclick: () => {
+        if (x.type === 'diary') return openNote(x.date, lastQuery);
         tab = x.type; person = x.person || null; load();
-      } }, h('div', { className: 'mute', textContent: title(x.date) + ' · ' + x.type }), h('div', { textContent: x.text }))));
+      } }, h('div', { className: 'mute', textContent: title(x.date) + ' · ' + x.type }), h('div', null, mark(x.text, (t) => forms.has(t))))));
+      shown += r.results.length;
+      count.textContent = r.total + ' jagah mila';
+      more.hidden = shown >= r.total;
+    }
+    await next();
   };
   q.onkeydown = (e) => { if (e.key === 'Enter') run(); };
 

@@ -25,3 +25,9 @@ nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: 
 nav[hidden] { display: none; }
 nav button { flex: 1; border: 0; border-radius: 0; padding: 18px; color: var(--mute); }
 nav button.on { color: var(--main); font-weight: 700; }
+mark { background: #fde047; color: #000; border-radius: 3px; }
+mark.now { background: #fb923c; }
+.pre { white-space: pre-wrap; line-height: 1.7; overflow-wrap: anywhere; display: block; }
+.findbar { position: sticky; top: 0; z-index: 1; display: flex; gap: 6px; align-items: center; padding: 8px 0; background: var(--bg); }
+.findbar input { margin: 0; min-width: 0; }
+.findbar span { white-space: nowrap; }

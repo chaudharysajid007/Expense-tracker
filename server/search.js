@@ -72,7 +72,8 @@ module.exports = (app) => {
     for (const u of d.udhaar) if (match([u.person, u.note, u.amount].join(' '))) results.push({ date: u.date, type: 'udhaar', person: u.person, text: u.person + ': ' + u.note + ' ' + (u.amount || '') });
     for (const e of [...d.pending, ...d.archive]) if (match([e.reason, e.channel, e.amount].join(' '))) results.push({ date: e.date, type: 'kharcha', text: e.reason + ' ' + e.channel + ' ' + e.amount });
     results.sort((a, b) => b.date.localeCompare(a.date));
-    res.json({ total: results.length, results: results.slice(0, 100) });
+    const from = Number(req.query.from) || 0;
+    res.json({ total: results.length, forms: wanted.flatMap((s) => [...s]), results: results.slice(from, from + 50) });
   });
 
   app.get('/api/dict', async (req, res) => res.json((await dictionary()).d.dict));

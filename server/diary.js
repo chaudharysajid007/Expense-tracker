@@ -4,30 +4,58 @@ const { encrypt, decrypt } = require('./store');
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 const notes = async () => (await connect()).collection('diary');
 
-// har din ek document: _id = tareekh, andar sab kuch encrypted
+// Done dabaya ho, ya note 2 din purana ho, to lock
+const TWO_DAYS = 2 * 864e5;
+const cutoff = () => new Date(Date.now() - TWO_DAYS).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+const isLocked = (date, note) => Boolean(note.done) || (date <= cutoff() && !(note.created > Date.now() - TWO_DAYS));
+
+let fails = 0, blockedUntil = 0;
+function checkPin(pin) {
+  if (!process.env.NOTE_PIN) throw new Error('.env mein NOTE_PIN nahi hai');
+  if (Date.now() < blockedUntil) throw new Error('5 minute baad koshish karein');
+  if (pin !== process.env.NOTE_PIN) {
+    if (++fails >= 5) { fails = 0; blockedUntil = Date.now() + 5 * 60000; }
+    throw new Error('Code ghalat hai');
+  }
+  fails = 0;
+}
+
 module.exports = (app) => {
   app.get('/api/diary', async (req, res) => {
     const before = isDate(req.query.before) ? req.query.before : '9999-99-99';
     const rows = await (await notes()).find({ _id: { $lt: before } }).sort({ _id: -1 }).limit(30).toArray();
     res.json(rows.map((r) => {
       const n = decrypt(r.data);
-      return { date: r._id, preview: (n.heading || n.body).slice(0, 90) };
+      return { date: r._id, locked: isLocked(r._id, n), preview: (n.heading || n.body).slice(0, 90) };
     }));
   });
 
   app.get('/api/diary/:date', async (req, res) => {
     const row = await (await notes()).findOne({ _id: req.params.date });
-    res.json(row ? { v: row.v, ...decrypt(row.data) } : { v: 0, heading: '', body: '' });
+    if (!row) return res.json({ v: 0, heading: '', body: '', locked: false });
+    const n = decrypt(row.data);
+    res.json({ v: row.v, ...n, locked: isLocked(row._id, n) });
+  });
+
+  app.post('/api/unlock', (req, res) => {
+    checkPin(req.body.pin);
+    res.json({ ok: true });
   });
 
   app.post('/api/diary/:date', async (req, res) => {
     const { date } = req.params;
-    const { heading = '', body = '', v } = req.body;
+    const { heading = '', body = '', v, pin, done } = req.body;
     if (!isDate(date)) throw new Error('Tareekh ghalat');
     const col = await notes();
     const old = await col.findOne({ _id: date });
     if ((old ? old.v : 0) !== v) throw new Error('Yeh note kahin aur badla gaya hai, dobara kholein');
-    const data = encrypt({ heading: String(heading), body: String(body) });
+    const before = old ? decrypt(old.data) : null;
+    if (before && isLocked(date, before)) checkPin(pin);
+    const data = encrypt({
+      heading: String(heading), body: String(body),
+      done: Boolean(done || (before && before.done)),
+      created: before ? before.created || 0 : Date.now(),
+    });
     if (!old) await col.insertOne({ _id: date, v: 1, data });
     else {
       const r = await col.updateOne({ _id: date, v }, { $set: { v: v + 1, data } });
