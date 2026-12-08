@@ -44,15 +44,27 @@ function dateOf(q) {
 }
 
 let cache = null;
+const changed = new Map(); // cache banne ke dauran jo din save hue
+const entry = (date, n) => {
+  const parts = chunks(n.heading + '\n' + n.body);
+  return { date, parts, all: new Set(parts.flatMap((p) => p.w)) };
+};
+// sirf badla hua din dobara parho, poori diary nahi
+function put(date, note) {
+  const i = cache.findIndex((n) => n.date === date);
+  if (i >= 0) cache[i] = entry(date, note);
+  else {
+    cache.push(entry(date, note));
+    cache.sort((a, b) => b.date.localeCompare(a.date));
+  }
+}
 async function diary() {
   if (!cache) {
     const col = (await connect()).collection('diary');
     const rows = await col.find({ _id: { $lt: '9999-99-99' } }).sort({ _id: -1 }).limit(20000).toArray();
-    cache = rows.map((r) => {
-      const n = decrypt(r.data);
-      const parts = chunks(n.heading + '\n' + n.body);
-      return { date: r._id, parts, all: new Set(parts.flatMap((p) => p.w)) };
-    });
+    cache = rows.map((r) => entry(r._id, decrypt(r.data)));
+    for (const [date, note] of changed) put(date, note);
+    changed.clear();
   }
   return cache;
 }
@@ -123,4 +135,4 @@ module.exports = (app) => {
     res.json({ ok: true });
   });
 };
-module.exports.clear = () => { cache = null; };
+module.exports.update = (date, note) => { if (cache) put(date, note); else changed.set(date, note); };

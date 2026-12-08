@@ -74,7 +74,7 @@ module.exports = (app) => {
       const r = await col.updateOne({ _id: date, v }, { $set: { v: v + 1, data } });
       if (!r.matchedCount) throw new Error('Dobara koshish karein');
     }
-    require('./search').clear();
+    require('./search').update(date, { heading: String(heading), body: String(body) });
     res.json({ v: v + 1 });
   });
 };
