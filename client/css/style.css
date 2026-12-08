@@ -50,3 +50,7 @@ button.main.red { background: #dc2626; border-color: #dc2626; }
 .toast.bad { background: #dc2626; color: #fff; }
 @keyframes up { from { transform: translateY(24px); opacity: 0; } }
 button.wide { width: 100%; margin-bottom: 8px; }
+dialog.sheet.tall { margin-top: 3vh; }
+.sheet .pad { padding: 16px; }
+.sheet .pad .wide { margin: 8px 0 0; }
+.chips button.on { background: var(--main); border-color: var(--main); color: #fff; }

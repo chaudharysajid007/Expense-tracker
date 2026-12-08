@@ -127,7 +127,11 @@ function editNote(date, note, pin = '') {
     clearTimeout(timer);
     timer = setTimeout(save, 1500);
   };
-  heading.oninput = body.oninput = changed;
+  heading.oninput = changed;
+  body.oninput = () => {
+    changed();
+    if (/(^|\n)##$/.test(body.value.slice(0, body.selectionStart))) udhaarInNote(date, body, async () => { changed(); await save(); });
+  };
   flush = save;
 
   $('app').replaceChildren(
@@ -141,7 +145,9 @@ function editNote(date, note, pin = '') {
         if (!dirty) await openNote(date);
       }, 'main')),
     card(h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), heading, body, status,
-      button('Select kiya lafz jodo', () => linkWord(body))));
+      h('div', { className: 'buttons' },
+        button('Udhaar likho', () => udhaarInNote(date, body, async () => { changed(); await save(); }), 'main'),
+        button('Select kiya lafz jodo', () => linkWord(body)))));
 
   // net band hone se jo reh gaya tha
   let draft = null;
