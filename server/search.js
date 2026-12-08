@@ -27,6 +27,22 @@ function chunks(text) {
   return out.map((t) => ({ t, w: words(t) }));
 }
 
+// "9 dec", "dec 9 2025", "9/12/25" -> tareekh
+const MONTHS = 'january february march april may june july august september october november december'.split(' ');
+function dateOf(q) {
+  const s = String(q || '').toLowerCase().trim();
+  const month = (name) => MONTHS.findIndex((x) => x.startsWith(name)) + 1;
+  let m, d, mo, y;
+  if ((m = /^(\d{1,2})\s*([a-z]{3,})[\s,]*(\d*)$/.exec(s))) [d, mo, y] = [m[1], month(m[2]), m[3]];
+  else if ((m = /^([a-z]{3,})\s*(\d{1,2})(?:[\s,]+(\d*))?$/.exec(s))) [d, mo, y] = [m[2], month(m[1]), m[3]];
+  else if ((m = /^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d*))?$/.exec(s))) [d, mo, y] = [m[1], m[2], m[3]];
+  else return null;
+  if (!(d >= 1 && d <= 31 && mo >= 1 && mo <= 12)) return null;
+  const end = '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  const year = y && y.length === 4 ? y : y && y.length === 2 ? '20' + y : '';
+  return (date) => date.endsWith(end) && date.startsWith(year);
+}
+
 let cache = null;
 async function diary() {
   if (!cache) {
@@ -61,17 +77,24 @@ module.exports = (app) => {
       return new Set([w, main, ...Object.keys(d.dict).filter((k) => d.dict[k] === main)]);
     });
     if (!wanted.length) return res.json({ total: 0, results: [] });
-    const has = (list, set) => list.some((x) => set.has(x));
+    // adhoora lafz bhi chale: shuru ke harf milne chahiye
+    const has = (list, set) => list.some((x) => [...set].some((w) => x.startsWith(w)));
+    const onDate = dateOf(req.query.q);
     const results = [];
     for (const n of await diary()) {
-      if (!wanted.every((set) => [...set].some((x) => n.all.has(x)))) continue;
+      if (onDate && onDate(n.date)) {
+        results.push({ date: n.date, type: 'diary', onDate: true, text: n.parts[0] ? n.parts[0].t : '' });
+        continue;
+      }
+      const all = [...n.all];
+      if (!wanted.every((set) => has(all, set))) continue;
       const best = n.parts.find((p) => wanted.every((s) => has(p.w, s))) || n.parts.find((p) => wanted.some((s) => has(p.w, s)));
       results.push({ date: n.date, type: 'diary', text: best.t });
     }
     const match = (text) => { const w = words(text); return wanted.every((s) => has(w, s)); };
     for (const u of d.udhaar) if (match([u.person, u.note, u.amount].join(' '))) results.push({ date: u.date, type: 'udhaar', person: u.person, text: u.person + ': ' + u.note + ' ' + (u.amount || '') });
     for (const e of [...d.pending, ...d.archive]) if (match([e.reason, e.channel, e.amount].join(' '))) results.push({ date: e.date, type: 'kharcha', text: e.reason + ' ' + e.channel + ' ' + e.amount });
-    results.sort((a, b) => b.date.localeCompare(a.date));
+    results.sort((a, b) => Boolean(b.onDate) - Boolean(a.onDate) || b.date.localeCompare(a.date));
     const from = Number(req.query.from) || 0;
     res.json({ total: results.length, forms: wanted.flatMap((s) => [...s]), results: results.slice(from, from + 50) });
   });

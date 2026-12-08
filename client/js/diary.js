@@ -113,7 +113,7 @@ async function readNote(date, note, query) {
   const show = () => {
     const typed = (find.value.match(TOKEN) || []).map(normal);
     const mains = typed.map((w) => dict[w] || w);
-    const matches = (t) => mains.includes(dict[t] || t) || typed.some((w) => w.length > 2 && !/^\d/.test(w) && t.startsWith(w));
+    const matches = (t) => mains.includes(dict[t] || t) || typed.some((w) => t.startsWith(w));
     heading.replaceChildren(...mark(note.heading, matches));
     let block = false; // ## ke neeche wali lines
     body.replaceChildren(...note.body.split('\n').flatMap((line) => {

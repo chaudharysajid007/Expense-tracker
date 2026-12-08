@@ -1,35 +1,40 @@
 let lastQuery = '';
 
 async function searchPage() {
-  const q = input('Search: baji package 400', lastQuery);
+  const q = input('Likhein: baji, 400, 9 dec', lastQuery);
   const out = h('div');
+  let turn = 0, timer;
   const run = async () => {
-    lastQuery = q.value.trim();
-    if (!lastQuery) return;
-    const count = h('p', { className: 'mute', textContent: 'Dhoond rahe hain...' });
+    const mine = ++turn; // purana jawab naye ko na mitaye
+    const query = (lastQuery = q.value.trim());
+    if (!query) return out.replaceChildren();
+    const count = h('p', { className: 'mute' });
     const list = h('div');
     const more = button('Aur dikhao', () => next());
     let shown = 0;
-    more.hidden = true;
-    out.replaceChildren(count, list, more);
     async function next() {
-      const r = await api('/api/search?q=' + encodeURIComponent(lastQuery) + '&from=' + shown);
-      const forms = new Set(r.forms);
+      const r = await api('/api/search?q=' + encodeURIComponent(query) + '&from=' + shown);
+      if (mine !== turn) return;
+      const forms = r.forms || [];
       list.append(...r.results.map((x) => h('div', { className: 'card', onclick: () => {
-        if (x.type === 'diary') return openNote(x.date, lastQuery);
+        if (x.type === 'diary') return openNote(x.date, x.onDate ? '' : query);
         fromSearch = true; tab = x.type; person = x.person || null; load();
-      } }, h('div', { className: 'mute', textContent: (x.date ? title(x.date) + ' · ' : '') + x.type }), h('div', null, mark(x.text, (t) => forms.has(t))))));
+      } }, h('div', { className: 'mute', textContent: (x.date ? title(x.date) + ' · ' : '') + x.type }),
+        h('div', null, mark(x.text, (t) => forms.some((f) => t.startsWith(f)))))));
       shown += r.results.length;
       count.textContent = r.total + ' jagah mila';
       more.hidden = shown >= r.total;
+      if (!count.isConnected) out.replaceChildren(count, list, more);
     }
-    await next();
+    try { await next(); } catch (e) {
+      if (mine === turn) out.replaceChildren(h('p', { className: 'mute', textContent: e.message }));
+    }
   };
-  q.onkeydown = (e) => { if (e.key === 'Enter') run(); };
+  q.oninput = () => { clearTimeout(timer); turn++; timer = setTimeout(run, 300); };
 
-  $('app').replaceChildren(card(q, h('div', { className: 'buttons' }, button('Search', run, 'main'),
-    button('✕ Saaf', () => { lastQuery = ''; return searchPage(); }))), out, button('Dictionary', dictPage));
-  if (lastQuery) await run();
+  const clear = h('button', { className: 'wide', textContent: '✕ Saaf', onclick: () => { q.value = ''; clearTimeout(timer); run(); q.focus(); } });
+  $('app').replaceChildren(card(q, clear), out, button('Dictionary', dictPage));
+  if (lastQuery) await run(); else q.focus();
 }
 
 // ek lafz ki ek line; tap karo to hatane ka option
