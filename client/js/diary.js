@@ -24,6 +24,22 @@ function mark(text, matches) {
 }
 
 // ---------- list ----------
+// database kitna bhara: hara, peela (70%), laal (90%)
+function storageLine() {
+  const text = h('div', { className: 'mute' });
+  const fill = h('i');
+  const box = h('div', { className: 'storage', hidden: true }, h('div', { className: 'bar' }, fill), text);
+  api('/api/storage').then(({ used, limit }) => {
+    const pct = Math.min(100, used / limit * 100);
+    const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
+    fill.style.width = Math.max(1, pct) + '%';
+    fill.className = pct >= 90 ? 'full' : pct >= 70 ? 'half' : '';
+    text.textContent = 'Database: ' + mb(used) + ' bhara, ' + mb(Math.max(0, limit - used)) + ' baqi (' + (pct < 0.1 ? '0.1% se kam' : pct.toFixed(1) + '%') + ')';
+    box.hidden = false;
+  }).catch(() => {});
+  return box;
+}
+
 async function diaryList() {
   const list = h('div');
   const more = button('Aur purane', () => next(), 'wide');
@@ -41,7 +57,7 @@ async function diaryList() {
   const streak = h('div', { className: 'mute' });
   const memory = h('div');
   const waiting = pendingCard();
-  $('app').replaceChildren(header('Diary', button('+ Aaj', () => openNote(today()), 'main')), streak, h('p'), ...(waiting ? [waiting] : []), memory, list, more,
+  $('app').replaceChildren(header('Diary', button('+ Aaj', () => openNote(today()), 'main')), streak, storageLine(), h('p'), ...(waiting ? [waiting] : []), memory, list, more,
     card(h('div', { className: 'mute', textContent: 'Kisi aur tareekh ka note' }), pick,
       h('div', { className: 'buttons' }, button('Kholo', () => pick.value && openNote(pick.value)), button('Backup', backupPage))));
   await next();
