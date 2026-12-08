@@ -31,3 +31,9 @@ mark.now { background: #fb923c; }
 .findbar { position: sticky; top: 0; z-index: 1; display: flex; gap: 6px; align-items: center; padding: 8px 0; background: var(--bg); }
 .findbar input { margin: 0; min-width: 0; }
 .findbar span { white-space: nowrap; }
+@media print {
+  :root { --bg: #fff; --card: #fff; --text: #000; --mute: #444; --line: #ccc; }
+  nav, .noprint { display: none !important; }
+  main { max-width: none; padding: 0; }
+  h3 { break-after: avoid; margin: 18px 0 4px; }
+}

@@ -13,6 +13,7 @@ app.use(express.json());
 require('./auth')(app);
 require('./diary')(app);
 require('./search')(app);
+require('./backup')(app);
 
 // jama salary = saari salary - ab tak jo kaata
 const sum = (list, key) => list.reduce((t, e) => t + e[key], 0);

@@ -37,7 +37,7 @@ async function diaryList() {
   }
   const pick = input('', today(), 'date');
   $('app').replaceChildren(card(button('Aaj ka note', () => openNote(today()), 'main'),
-    h('p', { className: 'mute', textContent: 'Ya kisi aur tareekh ka:' }), pick, button('Kholo', () => pick.value && openNote(pick.value))), list, more);
+    h('p', { className: 'mute', textContent: 'Ya kisi aur tareekh ka:' }), pick, button('Kholo', () => pick.value && openNote(pick.value)), button('Backup', backupPage)), list, more);
   await next();
 }
 
