@@ -85,7 +85,7 @@ async function readNote(date, note, query) {
   const edit = button('✎ Edit', async () => {
     let pin = '';
     if (note.locked) {
-      pin = prompt('Code likhein') || '';
+      pin = (await askPin('Edit karne ke liye code')) || '';
       if (!pin) return;
       await api('/api/unlock', { pin });
     }
@@ -135,7 +135,7 @@ function editNote(date, note, pin = '') {
       button('← Wapas', async () => { await save(); if (!dirty) { flush = null; draw(); } }),
       button('Done ✓', async () => {
         if (!(heading.value + body.value).trim()) throw new Error('Note khali hai');
-        if (!confirm('Din mukammal? Note lock ho jayega.')) return;
+        if (!(await sheet('Din mukammal? Note lock ho jayega.', { ok: 'Done' }))) return;
         done = dirty = true;
         await save();
         if (!dirty) await openNote(date);
@@ -146,10 +146,13 @@ function editNote(date, note, pin = '') {
   // net band hone se jo reh gaya tha
   let draft = null;
   try { draft = JSON.parse(localStorage.getItem(key)); } catch {}
-  if (draft && (draft.body !== note.body || draft.heading !== note.heading) && confirm('Is note ka unsaved draft mila. Wapas laayein?')) {
-    heading.value = draft.heading;
-    body.value = draft.body;
-    changed();
+  if (draft && (draft.body !== note.body || draft.heading !== note.heading) ) {
+    sheet('Is note ka unsaved draft mila. Wapas laayein?').then((yes) => {
+      if (!yes) return;
+      heading.value = draft.heading;
+      body.value = draft.body;
+      changed();
+    });
   }
 }
 

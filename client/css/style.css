@@ -37,3 +37,15 @@ mark.now { background: #fb923c; }
   main { max-width: none; padding: 0; }
   h3 { break-after: avoid; margin: 18px 0 4px; }
 }
+dialog.sheet { width: calc(100% - 24px); max-width: 420px; margin: auto auto 14px; padding: 0; border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--text); box-shadow: 0 12px 40px #0006; animation: up .18s ease-out; }
+dialog.sheet:has(input) { margin-top: 18vh; margin-bottom: auto; }
+dialog.sheet::backdrop { background: #0009; }
+.sheet form { padding: 18px; }
+.sheet p { margin: 2px 0 16px; text-align: center; line-height: 1.5; }
+.sheet button:focus { outline: none; }
+.sheet input.secret { -webkit-text-security: disc; text-align: center; letter-spacing: 8px; font-size: 22px; }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 12px; }
+button.main.red { background: #dc2626; border-color: #dc2626; }
+.toast { position: fixed; z-index: 5; left: 16px; right: 16px; bottom: 84px; width: fit-content; margin: auto; background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 22px; font-size: 14px; text-align: center; box-shadow: 0 6px 20px #0004; animation: up .18s ease-out; }
+.toast.bad { background: #dc2626; color: #fff; }
+@keyframes up { from { transform: translateY(24px); opacity: 0; } }

@@ -37,10 +37,9 @@ async function dictPage() {
   for (const [w, main] of Object.entries(await api('/api/dict'))) (groups[main] ||= []).push(w);
   const line = input('pckg = package');
   const rows = Object.entries(groups).map(([main, all]) => h('div', { className: 'row', onclick: async () => {
-    const word = prompt(main + ' se kaunsa lafz hatana hai?\n' + all.join(', '));
+    const word = await sheet(main + ' se kaunsa lafz hatana hai?', { choices: all });
     if (!word) return;
-    if (!all.includes(word.trim().toLowerCase())) return alert('Yeh lafz is line mein nahi');
-    await api('/api/dict/remove', { word: word.trim().toLowerCase() });
+    await api('/api/dict/remove', { word });
     await dictPage();
   } }, h('div', null, h('b', { textContent: main }), h('div', { className: 'mute', textContent: all.join(', ') }))));
   $('app').replaceChildren(button('← Search', draw), card(line, button('Jodo', async () => {
@@ -53,10 +52,10 @@ async function dictPage() {
 // note mein lafz select karke jodo
 async function linkWord(area) {
   const picked = area.value.slice(area.selectionStart, area.selectionEnd).trim();
-  const word = picked || prompt('Kaunsa lafz?');
+  const word = picked || await askText('Kaunsa lafz?');
   if (!word) return;
-  const same = prompt('"' + word + '" kis lafz ke barabar hai?');
+  const same = await askText('"' + word + '" kis lafz ke barabar hai?');
   if (!same) return;
   await api('/api/dict', { word, same });
-  alert(word + ' = ' + same);
+  toast(word + ' = ' + same);
 }

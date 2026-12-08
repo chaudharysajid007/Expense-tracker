@@ -13,7 +13,7 @@ async function downloadAll() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   h('a', { href: url, download: 'kharcha-backup-' + today() + '.json' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  alert(data.diary.length + ' din ki file Downloads mein gayi');
+  toast(data.diary.length + ' din ki file Downloads mein gayi');
 }
 
 async function printMonth(month) {

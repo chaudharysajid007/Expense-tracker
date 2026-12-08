@@ -14,7 +14,7 @@ const input = (placeholder, value = '', type = 'text') => h('input', { placehold
 const button = (text, fn, className = '') => h('button', { textContent: text, className, onclick: async () => {
   if (busy) return; // double tap se do entry na banein
   busy = true;
-  try { await fn(); } catch (e) { alert(e.message); }
+  try { await fn(); } catch (e) { toast(e.message, true); }
   busy = false;
 } });
 
@@ -63,7 +63,7 @@ function expenseForm(e) {
   const date = input('', e.date || today(), 'date');
   return card(amount, channel, reason, date, h('div', { className: 'buttons' },
     button('Save', () => send('/api/expenses', { id: e.id, amount: amountOf(amount.value), channel: channel.value, reason: reason.value, date: date.value }), 'main'),
-    e.id && button('Delete', async () => { if (confirm('Delete karein?')) await send('/api/expenses/delete', { id: e.id }); }, 'danger'),
+    e.id && button('Delete', async () => { if (await sheet('Yeh kharcha delete karein?', { ok: 'Delete', danger: true })) await send('/api/expenses/delete', { id: e.id }); }, 'danger'),
     button('Cancel', () => { editing = null; draw(); })));
 }
 
@@ -71,10 +71,10 @@ function kharcha() {
   const total = state.pending.reduce((t, e) => t + e.amount, 0);
   const line = input('1875rs mb idc');
   const rows = state.pending.map((e) => h('div', { className: 'row', onclick: async () => {
-    if (!state.wallet) return alert('Jama salary 0 hai. Pehle salary daalein.');
+    if (!state.wallet) return toast('Jama salary 0 hai. Pehle salary daalein.', true);
     const cut = Math.min(state.wallet, e.amount);
-    if (!confirm((e.reason || 'Kharcha') + ': ' + money(cut) + ' salary se kaatein?')) return;
-    try { await send('/api/pay', { id: e.id, v: state.v }); } catch (err) { alert(err.message); }
+    if (!(await sheet((e.reason || 'Kharcha') + ': ' + money(cut) + ' salary se kaatein?', { ok: 'Kaato' }))) return;
+    try { await send('/api/pay', { id: e.id, v: state.v }); } catch (err) { toast(err.message, true); }
   } },
   h('div', null, h('div', { textContent: e.reason || '(wajah nahi)' }), h('div', { className: 'mute', textContent: e.date + ' ' + e.channel })),
   h('div', null, h('b', { textContent: money(e.amount) + '  ' }),
@@ -91,7 +91,7 @@ function kharcha() {
       if (!salary) throw new Error('Salary likhein');
       await send('/api/salary', { salary });
     }, 'main'), last && button('Aakhri salary hatao', async () => {
-      if (confirm(money(last.salary) + ' (' + last.date + ') hatayein?')) await send('/api/salary/undo', {});
+      if (await sheet(money(last.salary) + ' (' + last.date + ') hatayein?', { ok: 'Hatao', danger: true })) await send('/api/salary/undo', {});
     }, 'danger')),
     button('Logout', async () => { await api('/api/logout', {}); showLogin(); }),
   ];
@@ -129,7 +129,7 @@ function personPage() {
     card(e.id && h('p', { textContent: 'Edit: qism wala button dabayein' }), amount, note, date, h('div', { className: 'buttons' },
       button('+ Udhaar', save(1), 'main'), button('− Waapis', save(-1), 'main'), button('Sirf note', save(0))),
       e.id && h('div', { className: 'buttons' },
-        button('Delete', async () => { const pin = prompt('Delete ke liye code likhein'); if (pin) await send('/api/udhaar/delete', { id: e.id, pin }); }, 'danger'),
+        button('Delete', async () => { const pin = await askPin('Yeh entry delete karne ke liye code', true); if (pin) await send('/api/udhaar/delete', { id: e.id, pin }); }, 'danger'),
         button('Cancel', () => { editing = null; draw(); }))),
     card(newTotal, button('Set', async () => {
       const text = newTotal.value.trim();
@@ -140,11 +140,11 @@ function personPage() {
     })),
     log.length && h('div', { className: 'buttons' },
       button('Hisaab clear', async () => {
-        const pin = prompt(person + ' ka hisaab 0 karne ke liye code likhein');
+        const pin = await askPin(person + ' ka hisaab 0 karne ke liye code');
         if (pin) await send('/api/udhaar/clear', { person, pin });
       }),
       button('Banda delete', async () => {
-        const pin = prompt(person + ' aur us ki ' + log.length + ' entries HAMESHA ke liye delete hongi. Code likhein');
+        const pin = await askPin(person + ' aur us ki ' + log.length + ' entries HAMESHA ke liye delete hongi', true);
         if (!pin) return;
         await api('/api/udhaar/remove-person', { person, pin });
         person = null; editing = null;
