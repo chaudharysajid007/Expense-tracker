@@ -54,6 +54,7 @@ async function openNote(date, query = '') {
 
 // ---------- parhne wala mode ----------
 async function readNote(date, note, query) {
+  $('tabs').hidden = false;
   const dict = await api('/api/dict');
   const heading = h('b', { className: 'pre' });
   const body = h('div', { className: 'pre' });
@@ -102,8 +103,9 @@ async function readNote(date, note, query) {
 // ---------- likhne wala mode ----------
 function editNote(date, note, pin = '') {
   const key = 'draft-' + date;
-  const heading = input('Khaas baatein (bill + jumma + baji ...)', note.heading);
-  const body = h('textarea', { placeholder: 'Aaj ki kahani...', value: note.body });
+  const heading = h('textarea', { className: 'head', rows: 1, placeholder: 'Khaas baatein (bill + jumma + baji ...)', value: note.heading,
+    onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); body.focus(); } } });
+  const body = h('textarea', { className: 'story', placeholder: 'Aaj ki kahani...', value: note.body });
   const status = h('div', { className: 'mute' });
   let dirty = false, done = false, timer, chain = Promise.resolve();
 
@@ -136,7 +138,7 @@ function editNote(date, note, pin = '') {
   flush = save;
 
   $('app').replaceChildren(
-    h('div', { className: 'buttons' },
+    h('div', { className: 'buttons topbar' },
       button('← Wapas', async () => { await save(); if (!dirty) { flush = null; draw(); } }),
       button('Done ✓', async () => {
         if (!(heading.value + body.value).trim()) throw new Error('Note khali hai');
@@ -145,9 +147,11 @@ function editNote(date, note, pin = '') {
         await save();
         if (!dirty) await openNote(date);
       }, 'main')),
-    card(h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), heading, body, status,
+    h('div', { className: 'editor' }, h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), heading, body, status,
       h('div', { className: 'buttons' },
         button('Select kiya lafz jodo', () => linkWord(body)))));
+
+  $('tabs').hidden = true; // likhte waqt poori screen
 
   // net band hone se jo reh gaya tha
   let draft = null;

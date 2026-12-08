@@ -60,3 +60,7 @@ dialog.sheet.tall { margin-top: 3vh; }
 .row .text b { font-size: 17px; }
 .card .wide { margin: 8px 0 0; }
 .sheet p { white-space: pre-line; max-height: 35vh; overflow-y: auto; }
+.topbar { position: sticky; top: 0; z-index: 2; padding: 8px 0; background: var(--bg); }
+.editor textarea { display: block; border: 0; border-radius: 0; background: transparent; padding: 8px 0; resize: none; outline: none; field-sizing: content; }
+.editor textarea.head { min-height: 0; font-size: 18px; font-weight: 600; line-height: 1.45; border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 8px; }
+.editor textarea.story { min-height: 65vh; font-size: 17px; line-height: 1.7; }
