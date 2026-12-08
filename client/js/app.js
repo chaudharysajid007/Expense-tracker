@@ -12,6 +12,7 @@ function h(tag, props, ...kids) {
 async function api(url, body) {
   const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined;
   const r = await fetch(url, opt);
+  if (r.status === 401 && url !== '/api/login') showLogin();
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || 'Error');
   return j;
@@ -81,6 +82,22 @@ function peopleBox() {
 
 async function load() {
   state = await api('/api/state');
-  $('app').replaceChildren(expenseBox(), pendingBox(), udhaarBox(), peopleBox());
+  $('app').replaceChildren(expenseBox(), pendingBox(), udhaarBox(), peopleBox(), logoutButton());
 }
-load();
+load().catch(() => {});
+function showLogin() {
+  const email = h('input', { type: 'email', placeholder: 'Email' });
+  const pass = h('input', { type: 'password', placeholder: 'Password' });
+  const btn = h('button', { textContent: 'Login', onclick: guard(async () => {
+    await api('/api/login', { email: email.value, password: pass.value });
+    await load();
+  }) });
+  $('app').replaceChildren(h('section', {}, email, pass, btn));
+}
+
+function logoutButton() {
+  return h('button', { textContent: 'Logout', onclick: guard(async () => {
+    await api('/api/logout', {});
+    showLogin();
+  }) });
+}

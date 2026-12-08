@@ -19,6 +19,7 @@ const sum = (list) => list.reduce((t, e) => t + e.amount, 0);
 
 const app = express();
 app.use(express.json());
+require('./auth')(app);
 
 const wrap = (fn) => (req, res) => {
   try { fn(req, res); } catch (e) { res.status(400).json({ error: e.message }); }

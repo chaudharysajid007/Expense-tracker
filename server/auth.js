@@ -1,0 +1,42 @@
+const crypto = require('crypto');
+const { promisify } = require('util');
+const connect = require('./db');
+
+const scrypt = promisify(crypto.scrypt);
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const DAYS = 30;
+let dbp, fails = 0, lockedUntil = 0;
+const getDb = () => (dbp ||= connect().catch((e) => { dbp = null; throw e; }));
+
+const token = (req) => /(?:^|;\s*)sid=([a-f0-9]{64})/.exec(req.headers.cookie || '')?.[1];
+const cookie = (req, value, age) => `sid=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}` +
+  (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
+
+module.exports = (app) => {
+  app.post('/api/login', async (req, res) => {
+    if (Date.now() < lockedUntil) return res.status(429).json({ error: '15 minute baad koshish karein' });
+    if (++fails >= 5) { lockedUntil = Date.now() + 15 * 60000; fails = 0; }
+    const { email = '', password = '' } = req.body || {};
+    const db = await getDb();
+    const user = await db.collection('users').findOne({ _id: String(email).trim().toLowerCase() });
+    const ok = user && crypto.timingSafeEqual(await scrypt(String(password), user.salt, 64), Buffer.from(user.hash, 'hex'));
+    if (!ok) return res.status(401).json({ error: 'Email ya password ghalat' });
+    fails = 0; lockedUntil = 0;
+    const t = crypto.randomBytes(32).toString('hex');
+    await db.collection('sessions').insertOne({ _id: sha(t), expires: new Date(Date.now() + DAYS * 864e5) });
+    res.set('Set-Cookie', cookie(req, t, DAYS * 86400)).json({ ok: true });
+  });
+
+  // is ke baad har /api route par login lazmi
+  app.use('/api', async (req, res, next) => {
+    const t = token(req);
+    const s = t && await (await getDb()).collection('sessions').findOne({ _id: sha(t) });
+    if (!s || s.expires < new Date()) return res.status(401).json({ error: 'Login karein' });
+    next();
+  });
+
+  app.post('/api/logout', async (req, res) => {
+    await (await getDb()).collection('sessions').deleteOne({ _id: sha(token(req)) });
+    res.set('Set-Cookie', cookie(req, '', 0)).json({ ok: true });
+  });
+};
