@@ -38,22 +38,6 @@ function expenseBox() {
   return h('section', {}, h('h2', { textContent: 'Kharcha (sirf online)' }), input, btn, prev);
 }
 
-function pendingBox() {
-  const rows = state.pending.map((e) => h('div', { className: 'row' },
-    h('span', { textContent: e.date + '  ' + e.channel + '  ' + e.reason }),
-    h('b', { textContent: money(e.amount) })));
-  const sal = h('button', { textContent: 'Salary aayi', onclick: guard(async () => {
-    const s = parseInt(prompt('Salary kitni aayi?'), 10);
-    if (!s) return;
-    const plan = await api('/api/salary', { salary: s, confirm: false });
-    const msg = 'Salary ' + money(plan.salary) + '\nKatenge: ' + money(plan.settledTotal) + ' (' + plan.settledCount + ' entries)\nBachat: ' + money(plan.left) + '\nAage baaqi: ' + money(plan.stillPending) + '\nKaat dun?';
-    if (confirm(msg)) {
-      await api('/api/salary', { salary: s, confirm: true });
-      await load();
-    }
-  }) });
-  return h('section', {}, h('h2', { textContent: 'Baaqi kharche: ' + money(state.pendingTotal) }), rows, sal);
-}
 
 function udhaarBox() {
   const input = h('input', { placeholder: 'baji 400 package' });

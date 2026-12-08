@@ -2,4 +2,4 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; max-width: 
 section { border-bottom: 1px solid #ccc; padding: 12px 0; }
 input, button { font-size: 16px; padding: 8px; margin: 4px 4px 4px 0; }
 input { width: 100%; box-sizing: border-box; }
-.row { display: flex; justify-content: space-between; padding: 6px 0; }
+.row { display: flex; justify-content: space-between; padding: 6px 0; }.picked { background: #d9f2e3; }

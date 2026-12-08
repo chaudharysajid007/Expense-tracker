@@ -29,9 +29,9 @@ function parseExpense(line, dict) {
 function parseUdhaar(line, dict) {
   const p = parseAmount(line);
   if (!p) return null;
-  const person = p.before.replace(/\s+ne$/i, '').trim().toLowerCase();
+  const person = p.before.replace(/\s+(ne|ko|se)$/i, '').trim().toLowerCase();
   const note = p.after.split(/\s+/).filter(Boolean).map((w) => dict[w.toLowerCase()] || w).join(' ');
   return { person, amount: p.amount, note };
 }
 
-module.exports = { parseExpense, parseUdhaar };
+module.exports = { parseExpense, parseUdhaar, CHANNELS };
