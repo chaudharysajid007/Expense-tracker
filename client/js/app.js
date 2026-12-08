@@ -113,24 +113,30 @@ function people() {
 
 // history aap ke apne andaaz mein: har entry ke neeche "Ab ..." wala hisaab
 function historyText(name, log) {
-  const who = name.charAt(0).toUpperCase() + name.slice(1);
-  const when = (d) => ' (' + Number(d.slice(8)) + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(d.slice(5, 7)) - 1] + d.slice(2, 4) + ')';
+  const Name = name.charAt(0).toUpperCase() + name.slice(1);
+  const when = (d) => ' (' + Number(d.slice(8)) + 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')[Number(d.slice(5, 7)) - 1] + d.slice(2, 4) + ')';
   const out = [];
   let total = 0;
   for (const u of log) {
-    if (!u.sign) { out.push(u.note + when(u.date), ''); continue; }
+    if (!u.sign) { out.push(u.note + when(u.date)); continue; }
+    const before = total;
     total += u.sign * u.amount;
-    const rs = u.amount + 'rs';
-    // note mein rakam pehle se likhi ho to dobara na lagao
-    const hasAmount = (u.note.match(TOKEN) || []).map(normal).includes(String(u.amount));
-    let first = hasAmount ? u.note
-      : u.sign > 0 ? (u.note || who + ' ny udhaar liya') + ' ' + rs
-        : who + ' ny ' + rs + ' diye' + (u.note ? ' - ' + u.note : '');
-    if (u.note === 'Hisaab clear') first = 'Hisaab clear kr diya';
-    if (u.note !== 'Total haath se set kiya') out.push(first + when(u.date));
-    out.push((total > 0 ? 'Ab ' + who + ' ny mujhy ' + total + 'rs deny hai' : total < 0 ? 'Ab mery paas ' + who + ' ky ' + -total + 'rs hai' : 'Ab hisaab clear hai') + when(u.date), '');
+    if (u.note !== 'Total haath se set kiya') {
+      const rs = u.amount + 'rs';
+      const who = out.length ? 'Phir ' + name : Name;
+      // khali ya aam sa note ho to poora jumla khud banao
+      const plain = /^(hisaab clear|(udhaa?r|waa?pis)?\s*(liya|liye|diya|diye)?)$/i.test(u.note.trim());
+      let line;
+      if (plain) line = u.sign < 0 ? who + ' ny ' + rs + ' diye' : before < 0 ? who + ' ko ' + rs + ' waapis diye' : who + ' ny udhaar liya ' + rs;
+      else if ((u.note.match(TOKEN) || []).map(normal).includes(String(u.amount))) line = u.note;
+      else line = u.sign > 0 ? u.note + ' ' + rs : who + ' ny ' + rs + ' diye - ' + u.note;
+      out.push(line + when(u.date));
+    }
+    out.push(total > 0 ? 'Ab ' + name + ' ny ' + total + 'rs deny hai' + when(u.date)
+      : total < 0 ? 'Ab mery paas ' + name + ' ky ' + -total + 'rs hai' + when(u.date)
+        : 'Ab ' + name + ' ka hisaab clear hogya');
   }
-  return out.join('\n').trim();
+  return out.join('\n');
 }
 
 async function copyHistory(name, log) {
