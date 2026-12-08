@@ -66,7 +66,9 @@ function pendingCard() {
 }
 
 function offlineHome() {
-  $('tabs').hidden = true;
+  const m = cachedMoney();
+  if (!state && m) state = { v: 0, wallet: 0, ...m };
+  if (state) { tab = 'diary'; drawTabs(); } else $('tabs').hidden = true;
   $('app').replaceChildren(...[header('Diary', button('+ Aaj', () => openNote(today()), 'main')),
     card(h('div', { textContent: '📴 Net nahi hai. Likhte raho, net aate hi khud save hoga.' })),
     pendingCard(),
@@ -80,7 +82,7 @@ const cachedMoney = () => { try { return JSON.parse(localStorage.getItem('money'
 async function getMoney() {
   let m = null;
   if (!offline && navigator.onLine) {
-    try { m = await api('/api/state'); keep('money', { pending: m.pending, udhaar: m.udhaar }); } catch (e) { if (!e.offline) throw e; }
+    try { m = await api('/api/state'); cacheMoney(m); } catch (e) { if (!e.offline) throw e; }
   }
   m = m || cachedMoney() || { pending: [], udhaar: [] };
   const extra = (url) => waitingMoney().filter((q) => q.url === url).map((q, i) => ({ ...q.body, id: 1e12 + i }));
@@ -103,6 +105,30 @@ const sendMoney = () => (money_ = money_.catch(() => {}).then(async () => {
   }
   if (!sent) return;
   state = await api('/api/state');
-  keep('money', { pending: state.pending, udhaar: state.udhaar });
+  cacheMoney(state);
   if (!flush && !editing && !$('tabs').hidden && (tab === 'kharcha' || tab === 'udhaar')) draw();
 }));
+
+const cacheMoney = (m) => keep('money', { pending: m.pending, udhaar: m.udhaar, wallet: m.wallet });
+const waitingOf = (url) => waitingMoney().filter((q) => q.url === url).map((q) => q.body);
+
+// jo entry abhi database mein nahi gayi
+const waitingCard = (list) => list.length > 0 && card(h('div', { className: 'mute', textContent: '⏳ Database mein bhejna baqi' }),
+  list.map((b) => h('div', { className: 'row' },
+    h('div', { className: 'text' }, b.person || [b.reason, b.channel].filter(Boolean).join(' · ') || 'Kharcha'),
+    b.sign === 0 ? h('span', { className: 'mute', textContent: b.note }) : amt((b.sign === -1 ? '+ ' : '− ') + money(b.amount), b.sign === -1 ? 'g' : 'r'),
+    h('button', { textContent: '✕', onclick: async () => {
+      if (!(await sheet('Yeh entry hata dein? Database mein nahi jayegi.', { ok: 'Hatao', danger: true }))) return;
+      keep('queue', waitingMoney().filter((x) => x.body.uid !== b.uid));
+      draw();
+    } }))));
+
+// net ke baghair kharcha likha line se
+function readLine(line) {
+  const m = line.match(/\d[\d,]*(\.\d+)?\s*((k|hazar|hazaar|lac|lakh)(?![a-z]))?\s*(rs)?/i);
+  if (!m) throw new Error('Rakam nahi mili');
+  const words = line.replace(m[0], ' ').split(/\s+/).filter(Boolean);
+  const at = words.findIndex((w) => /^(mb|meezan|ep|easypaisa|jc|jazzcash|hbl|askari)$/i.test(w));
+  const channel = at < 0 ? '' : words.splice(at, 1)[0];
+  return { amount: amountOf(m[0].trim()), channel, reason: words.join(' ') };
+}

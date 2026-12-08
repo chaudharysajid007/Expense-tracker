@@ -33,7 +33,7 @@ async function api(url, body) {
   if (!r.ok) throw new Error(j.error || 'Error');
   return j;
 }
-async function load() { state = await api('/api/state'); keep('money', { pending: state.pending, udhaar: state.udhaar }); draw(); }
+async function load() { state = await api('/api/state'); cacheMoney(state); draw(); }
 async function send(url, body) { await api(url, body); editing = null; await load(); }
 
 // "2k", "10,000rs", "2 lakh" sab chalte hain
@@ -67,11 +67,15 @@ function showLogin() {
     }, 'main wide')));
 }
 
-function draw() {
+function drawTabs() {
   $('tabs').hidden = false;
   $('tabs').replaceChildren(...['diary', 'kharcha', 'udhaar', 'search'].map((t) =>
     h('button', { innerHTML: '<svg viewBox="0 0 24 24">' + ICONS[t] + '</svg>' + t[0].toUpperCase() + t.slice(1), className: tab === t ? 'on' : '',
       onclick: () => { fromSearch = false; tab = t; person = null; editing = null; salary = 0; picked = []; draw(); } })));
+}
+
+function draw() {
+  drawTabs();
   if (tab === 'diary') return diaryList().catch((e) => (e.offline ? offlineHome() : toast(e.message, true)));
   if (tab === 'search') return searchPage();
   const page = tab === 'kharcha' ? kharcha() : person ? personPage() : people();
@@ -86,7 +90,15 @@ function expenseForm(e) {
   const reason = input('Wajah', e.reason);
   const date = input('', e.id ? e.date : today(), 'date');
   return card(amount, channel, reason, date, h('div', { className: 'buttons' },
-    button('Save', () => send('/api/expenses', { id: e.id, pin: e.pin, amount: amountOf(amount.value), channel: channel.value, reason: reason.value, date: date.value }), 'main'),
+    button('Save', () => {
+      const body = { id: e.id, pin: e.pin, amount: amountOf(amount.value), channel: channel.value.trim(), reason: reason.value, date: date.value };
+      if (e.id) return send('/api/expenses', body); // purani line badalne ko net chahiye
+      if (!body.amount) throw new Error('Rakam theek nahi');
+      if (!/^(|mb|meezan|ep|easypaisa|jc|jazzcash|hbl|askari)$/i.test(body.channel)) throw new Error('Bank: mb, ep, jc, hbl, askari ya khali');
+      editing = null;
+      addMoney('/api/expenses', body);
+      draw();
+    }, 'main'),
     e.id && button('Delete', async () => { if (await sheet('Yeh kharcha delete karein?', { ok: 'Delete', danger: true })) await send('/api/expenses/delete', { id: e.id, pin: e.pin }); }, 'danger'),
     button('Cancel', () => { editing = null; draw(); })));
 }
@@ -110,7 +122,7 @@ async function autoCut() {
 }
 
 function kharcha() {
-  const total = state.pending.reduce((t, e) => t + e.amount, 0);
+  const total = [...state.pending, ...waitingOf('/api/expenses')].reduce((t, e) => t + e.amount, 0);
   const line = input('Naya kharcha: 1875rs mb idc');
   const rows = state.pending.map((e, i) => h('div', { className: 'row', onclick: async () => {
     if (!state.wallet) return toast('Jama salary 0 hai. Pehle salary daalein.', true);
@@ -137,7 +149,8 @@ function kharcha() {
     header('Kharcha', eye()),
     box('in', 'Jama salary', state.wallet, 'g'),
     box('out', 'Kharcha baaqi', total, 'r'),
-    editing ? expenseForm(editing) : card(line, button('Add', async () => { editing = await api('/api/parse', { line: line.value }); draw(); }, 'main wide')),
+    waitingCard(waitingOf('/api/expenses')),
+    editing ? expenseForm(editing) : card(line, button('Add', async () => { editing = await api('/api/parse', { line: line.value }).catch((e) => { if (!e.offline) throw e; return readLine(line.value); }); draw(); }, 'main wide')),
     h('div', { className: 'buttons' }, button('Salary jama', async () => {
       const text = await askText('Salary kitni aayi?');
       if (!text) return;
@@ -159,11 +172,12 @@ function kharcha() {
 }
 
 /* ---------- Udhaar ---------- */
-const balance = (name) => state.udhaar.filter((u) => u.person === name).reduce((t, u) => t + u.sign * u.amount, 0);
+const allUdhaar = () => [...state.udhaar, ...waitingOf('/api/udhaar')];
+const balance = (name) => allUdhaar().filter((u) => u.person === name).reduce((t, u) => t + u.sign * u.amount, 0);
 const status = (n) => (n > 0 ? 'Ny deny hai ' + money(n) : n < 0 ? 'Ky mery paas ' + money(-n) : 'Hisaab clear');
 
 function people() {
-  const names = [...new Set(state.udhaar.map((u) => u.person))];
+  const names = [...new Set(allUdhaar().map((u) => u.person))];
   const fresh = input('Naye bande ka naam');
   const totals = names.map(balance);
   const sumOf = (list) => money(Math.abs(list.reduce((t, n) => t + n, 0)));
@@ -218,7 +232,14 @@ function personPage() {
   const amount = input('Rakam', e.amount || '');
   const note = input('Kya hua? (note)', e.note);
   const date = input('', e.date || today(), 'date');
-  const save = (sign) => () => send('/api/udhaar', { id: e.id, person, sign, amount: amountOf(amount.value), note: note.value, date: date.value });
+  const save = (sign) => () => {
+    const body = { id: e.id, person, sign, amount: amountOf(amount.value), note: note.value, date: date.value };
+    if (e.id) return send('/api/udhaar', body);
+    if (sign && !body.amount) throw new Error('Rakam theek nahi');
+    if (!sign && !body.note.trim()) throw new Error('Note likhein');
+    addMoney('/api/udhaar', body);
+    draw();
+  };
   const total = balance(person);
   const newTotal = input('Naya total (jaise 5000 ya -400)');
   const log = state.udhaar.filter((u) => u.person === person).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
@@ -226,6 +247,7 @@ function personPage() {
     header('Udhaar', eye()),
     button('← Sab log', () => { person = null; editing = null; draw(); }, 'wide'),
     card(h('h2', { className: 'name', textContent: person }), h('div', { className: 'total' }, amt(status(total), total > 0 ? 'g' : total < 0 ? 'r' : ''))),
+    waitingCard(waitingOf('/api/udhaar').filter((u) => u.person === person)),
     log.length && card(log.map((u) => h('div', { className: 'row', onclick: () => { editing = u; draw(); } },
       h('div', null, h('div', { className: 'amt', textContent: u.note || (u.sign > 0 ? 'Udhaar' : 'Waapis') }), h('div', { className: 'mute', textContent: shortDate(u.date) })),
       u.sign ? amt((u.sign > 0 ? '− ' : '+ ') + money(u.amount), u.sign > 0 ? 'r' : 'g') : h('span', { className: 'mute', textContent: 'note' })))),
