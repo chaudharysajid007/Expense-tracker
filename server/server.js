@@ -47,7 +47,7 @@ app.post('/api/expenses', async (req, res) => {
   check(validAmount(amount), 'Rakam theek nahi');
   check(bank !== undefined, 'Bank: mb, ep, jc, hbl, askari ya khali. Cash yahan nahi aata.');
   const { d, v } = await load();
-  upsert(d, d.pending, id, { date: validDate(date) ? date : today(), amount, channel: bank, reason: String(reason) });
+  upsert(d, d.pending, id, { date: validDate(date) ? date : id ? '' : today(), amount, channel: bank, reason: String(reason) });
   await save(d, v);
   res.json({ ok: true });
 });

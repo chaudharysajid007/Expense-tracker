@@ -18,7 +18,7 @@ async function searchPage() {
       list.append(...r.results.map((x) => h('div', { className: 'card', onclick: () => {
         if (x.type === 'diary') return openNote(x.date, lastQuery);
         tab = x.type; person = x.person || null; load();
-      } }, h('div', { className: 'mute', textContent: title(x.date) + ' · ' + x.type }), h('div', null, mark(x.text, (t) => forms.has(t))))));
+      } }, h('div', { className: 'mute', textContent: (x.date ? title(x.date) + ' · ' : '') + x.type }), h('div', null, mark(x.text, (t) => forms.has(t))))));
       shown += r.results.length;
       count.textContent = r.total + ' jagah mila';
       more.hidden = shown >= r.total;

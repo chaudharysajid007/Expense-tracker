@@ -62,12 +62,16 @@ function expenseForm(e) {
   const amount = input('Rakam', e.amount);
   const channel = input('Bank (mb, ep, jc...) ya khali', e.channel);
   const reason = input('Wajah', e.reason);
-  const date = input('', e.date || today(), 'date');
+  const date = input('', e.id ? e.date : today(), 'date');
   return card(amount, channel, reason, date, h('div', { className: 'buttons' },
     button('Save', () => send('/api/expenses', { id: e.id, pin: e.pin, amount: amountOf(amount.value), channel: channel.value, reason: reason.value, date: date.value }), 'main'),
     e.id && button('Delete', async () => { if (await sheet('Yeh kharcha delete karein?', { ok: 'Delete', danger: true })) await send('/api/expenses/delete', { id: e.id, pin: e.pin }); }, 'danger'),
     button('Cancel', () => { editing = null; draw(); })));
 }
+
+// Keep wala andaaz: "34,500rs suits baji ky mb"
+const BANKS = { Meezan: 'mb', Easypaisa: 'ep', JazzCash: 'jc', HBL: 'hbl', Askari: 'askari' };
+const kharchaLine = (e) => [(e.amount >= 10000 ? e.amount.toLocaleString('en-US') : e.amount) + 'rs', e.reason, BANKS[e.channel]].filter(Boolean).join(' ');
 
 function kharcha() {
   const total = state.pending.reduce((t, e) => t + e.amount, 0);
@@ -78,8 +82,8 @@ function kharcha() {
     if (!(await sheet((e.reason || 'Kharcha') + ': ' + money(cut) + ' salary se kaatein?', { ok: 'Kaato' }))) return;
     try { await send('/api/pay', { id: e.id, v: state.v }); } catch (err) { toast(err.message, true); }
   } },
-  h('div', null, h('div', { textContent: e.reason || '(wajah nahi)' }), h('div', { className: 'mute', textContent: shortDate(e.date) + ' ' + e.channel })),
-  h('div', null, h('b', { textContent: money(e.amount) + '  ' }),
+  h('div', { textContent: kharchaLine(e) }),
+  h('div', null,
     h('button', { textContent: '✎', onclick: async (ev) => {
       ev.stopPropagation();
       const pin = await askPin('Edit karne ke liye code');
