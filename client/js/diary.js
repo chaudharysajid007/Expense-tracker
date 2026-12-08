@@ -146,7 +146,6 @@ function editNote(date, note, pin = '') {
       }, 'main')),
     card(h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), heading, body, status,
       h('div', { className: 'buttons' },
-        button('Udhaar likho', () => udhaarInNote(date, body, async () => { changed(); await save(); }), 'main'),
         button('Select kiya lafz jodo', () => linkWord(body)))));
 
   // net band hone se jo reh gaya tha
