@@ -1,5 +1,5 @@
 function backupPage() {
-  document.title = 'Kharcha';
+  document.title = 'Meri diary';
   const month = input('', today().slice(0, 7), 'month');
   $('app').replaceChildren(button('← Wapas', draw),
     card(h('b', { textContent: 'Mahine ki PDF (parhne ke liye)' }), month, button('PDF banao', () => printMonth(month.value), 'main')),
@@ -41,6 +41,6 @@ async function printMonth(month) {
     ...(kharche.length ? [h('h2', { textContent: 'Online kharche: ' + money(kharche.reduce((t, e) => t + e.amount, 0)) }),
       ...kharche.map((e) => line(title(e.date) + ' · ' + money(e.amount) + ' ' + e.channel + ' · ' + e.reason))] : []),
     ...(udhaar.length ? [h('h2', { textContent: 'Udhaar' }),
-      ...udhaar.map((u) => line(title(u.date) + ' · ' + u.person + ' ' + (u.sign > 0 ? '+ ' : u.sign < 0 ? '− ' : '') + (u.amount ? money(u.amount) : '') + ' · ' + u.note))] : []));
+      ...udhaar.map((u) => line(title(u.date) + ' · ' + u.person + ' ' + (u.sign > 0 ? '− ' : u.sign < 0 ? '+ ' : '') + (u.amount ? money(u.amount) : '') + ' · ' + u.note))] : []));
   scrollTo(0, 0);
 }

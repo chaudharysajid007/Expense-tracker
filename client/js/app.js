@@ -64,6 +64,7 @@ function passBox(pass) {
 }
 
 function showLogin() {
+  if (document.querySelector('.login')) return; // likha hua na mite
   $('tabs').hidden = true;
   document.body.classList.add('private');
   const email = input('Email', '', 'email');
@@ -73,7 +74,10 @@ function showLogin() {
     button('Kholo', async () => {
       await api('/api/login', { email: email.value, password: pass.value });
       await load();
+      sync();
     }, 'main wide')));
+  // 5. Enter se bhi login
+  for (const field of [email, pass]) field.onkeydown = (e) => { if (e.key === 'Enter') document.querySelector('.login button.main').click(); };
 }
 
 function drawTabs() {
@@ -169,8 +173,8 @@ function kharcha() {
     }), button('Auto kaato', autoCut)),
     h('p'),
     rows.length && card(h('div', { className: 'mute', textContent: 'Kaatne ke liye line par tap karein' }), rows),
-    state.canUndo && button('Auto katoti wapas lo', async () => {
-      const pin = await askPin('Aakhri auto katoti wapas lene ke liye code');
+    state.canUndo && button('Aakhri katoti wapas lo', async () => {
+      const pin = await askPin('Aakhri katoti wapas lene ke liye code');
       if (pin) await send('/api/pay/auto/undo', { pin });
     }, 'wide'),
     last && button('Aakhri salary hatao', async () => {
@@ -248,7 +252,7 @@ function personPage() {
   const note = input('Kya hua? (note)', e.note);
   const date = input('', e.date || today(), 'date');
   const save = (sign) => () => {
-    const body = { id: e.id, person, sign, amount: amountOf(amount.value), note: note.value, date: date.value };
+    const body = { id: e.id, pin: e.pin, person, sign, amount: amountOf(amount.value), note: note.value, date: date.value };
     if (e.id) return send('/api/udhaar', body);
     if (sign && !body.amount) throw new Error('Rakam theek nahi');
     if (!sign && !body.note.trim()) throw new Error('Note likhein');
@@ -263,7 +267,13 @@ function personPage() {
     button('← Sab log', () => { person = null; editing = null; draw(); }, 'wide'),
     card(h('h2', { className: 'name', textContent: person }), h('div', { className: 'total' }, amt(status(total), total > 0 ? 'g' : total < 0 ? 'r' : ''))),
     waitingCard(waitingOf('/api/udhaar').filter((u) => u.person === person)),
-    log.length && card(log.map((u) => h('div', { className: 'row', onclick: () => { editing = u; draw(); } },
+    log.length && card(log.map((u) => h('div', { className: 'row', onclick: async () => {
+      const pin = await askPin('Edit karne ke liye code');
+      if (!pin) return;
+      try { await api('/api/unlock', { pin }); } catch (err) { return toast(err.message, true); }
+      editing = { ...u, pin };
+      draw();
+    } },
       h('div', null, h('div', { className: 'amt', textContent: u.note || (u.sign > 0 ? 'Udhaar' : 'Waapis') }), h('div', { className: 'mute', textContent: shortDate(u.date) })),
       u.sign ? amt((u.sign > 0 ? '− ' : '+ ') + money(u.amount), u.sign > 0 ? 'r' : 'g') : h('span', { className: 'mute', textContent: 'note' })))),
     card(e.id && h('p', { textContent: 'Edit: qism wala button dabayein' }), amount, note, date, h('div', { className: 'buttons' },

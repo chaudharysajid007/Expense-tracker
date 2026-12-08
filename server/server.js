@@ -9,7 +9,7 @@ const validAmount = (n) => Number.isInteger(n) && n > 0;
 const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 require('./auth')(app);
 require('./diary')(app);
 require('./search')(app);
@@ -60,6 +60,7 @@ app.post('/api/udhaar', async (req, res) => {
   const name = String(person || '').trim().toLowerCase();
   const amount = sign === 0 ? 0 : req.body.amount;
   check(name, 'Naam nahi mila');
+  if (id) require('./diary').checkPin(req.body.pin); // purani entry badalna = code
   if (!id && note === 'Total haath se set kiya') require('./diary').checkPin(req.body.pin);
   check([1, -1, 0].includes(sign), 'Qism ghalat');
   check(sign === 0 ? String(note).trim() : validAmount(amount), sign === 0 ? 'Note likhein' : 'Rakam theek nahi');
@@ -126,7 +127,9 @@ app.post('/api/pay', async (req, res) => {
   const cut = Math.min(walletOf(d), e.amount);
   check(cut > 0, 'Jama salary 0 hai');
   e.amount -= cut;
-  d.archive.push({ ...e, amount: cut, settledOn: today() });
+  const batch = d.nextId++;
+  d.archive.push({ ...e, amount: cut, settledOn: today(), auto: batch, at: d.pending.indexOf(e) });
+  d.lastAuto = batch;
   d.pending = d.pending.filter((x) => x.amount > 0);
   await save(d, v);
   res.json({ ok: true });
@@ -161,10 +164,10 @@ app.post('/api/pay/auto/undo', async (req, res) => {
   check(batch, 'Wapas lene ko kuch nahi');
   const old = d.pending.filter((e) => e.id < batch);
   const added = d.pending.filter((e) => e.id > batch); // katoti ke baad aaye
-  for (const { amount, settledOn, auto, ...entry } of d.archive.filter((a) => a.auto === batch).reverse()) {
+  for (const { amount, settledOn, auto, at, ...entry } of d.archive.filter((a) => a.auto === batch).reverse()) {
     const line = old.find((e) => e.id === entry.id);
     if (line) line.amount += amount;
-    else old.push({ ...entry, amount });
+    else old.splice(at ?? old.length, 0, { ...entry, amount }); // apni purani jagah
   }
   d.pending = [...old, ...added];
   d.archive = d.archive.filter((a) => a.auto !== batch);

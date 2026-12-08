@@ -46,6 +46,7 @@ let queue = Promise.resolve();
 const push = (date, pin) => (queue = queue.catch(() => {}).then(() => pushNow(date, pin)));
 
 async function sync() {
+  if (document.querySelector('.login')) return;
   if (flush) await flush();
   await sendMoney().catch(() => {});
   let sent = 0;
@@ -125,7 +126,9 @@ const waitingCard = (list) => list.length > 0 && card(h('div', { className: 'mut
 
 // net ke baghair kharcha likha line se
 function readLine(line) {
-  const m = line.match(/\d[\d,]*(\.\d+)?\s*((k|hazar|hazaar|lac|lakh)(?![a-z]))?\s*(rs)?/i);
+  const all = [...line.matchAll(/\d[\d,]*(\.\d+)?\s*((k|hazar|hazaar|lac|lakh)(?![a-z]))?\s*(rs(?![a-z]))?/gi)];
+  const m = all.find((x) => x[2] || x[4])
+    || all.find((x) => !/^\s*(kg|kilo|gram|g|ltr|litre|liter|x|pcs|piece|dozen|darjan|din)\b/i.test(line.slice(x.index + x[0].length))) || all[0];
   if (!m) throw new Error('Rakam nahi mili');
   const words = line.replace(m[0], ' ').split(/\s+/).filter(Boolean);
   const at = words.findIndex((w) => /^(mb|meezan|ep|easypaisa|jc|jazzcash|hbl|askari)$/i.test(w));

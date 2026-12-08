@@ -2,7 +2,11 @@ const CHANNELS = { mb: 'Meezan', meezan: 'Meezan', ep: 'Easypaisa', easypaisa: '
 const UNITS = { k: 1e3, hazar: 1e3, hazaar: 1e3, lac: 1e5, lakh: 1e5 };
 
 function parseAmount(text) {
-  const m = text.match(/(\d[\d,]*(?:\.\d+)?)/);
+  // pehle woh number jis ke saath rs/k/lakh ho, warna jo wazan ya ginti na ho
+  const all = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)/g)];
+  const next = (x) => text.slice(x.index + x[0].length);
+  const m = all.find((x) => /^\s*(?:(?:k|hazar|hazaar|lac|lakh)(?=rs\b|\b)|(?:rs|rupees?|ruppes)\b)/i.test(next(x)) || /\brs\.?\s*$/i.test(text.slice(0, x.index)))
+    || all.find((x) => !/^\s*(kg|kilo|gram|g|ltr|litre|liter|x|pcs|piece|dozen|darjan|din)\b/i.test(next(x))) || all[0];
   if (!m) return null;
   let n = parseFloat(m[1].replace(/,/g, ''));
   let rest = text.slice(m.index + m[0].length);
