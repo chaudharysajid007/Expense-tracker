@@ -167,6 +167,12 @@ function kharcha() {
     last && button('Aakhri salary hatao', async () => {
       if (await sheet(money(last.salary) + ' (' + shortDate(last.date) + ') hatayein?', { ok: 'Hatao', danger: true })) await send('/api/salary/undo', {});
     }, 'danger wide'),
+    button('Sab phones se logout', async () => {
+      if (!(await sheet('Har phone aur browser se logout ho jayega.', { ok: 'Logout', danger: true }))) return;
+      await api('/api/logout-all', {});
+      Object.keys(localStorage).forEach((k) => (k.startsWith('note-') || k === 'money') && localStorage.removeItem(k));
+      showLogin();
+    }, 'danger wide'),
     button('Logout', async () => { await api('/api/logout', {}); Object.keys(localStorage).forEach((k) => (k.startsWith('note-') || k === 'money') && localStorage.removeItem(k)); showLogin(); }, 'wide'),
   ];
 }

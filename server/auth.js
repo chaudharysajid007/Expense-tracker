@@ -5,7 +5,8 @@ const connect = require('./db');
 const scrypt = promisify(crypto.scrypt);
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const DAYS = 30;
-let dbp, fails = 0, lockedUntil = 0;
+let dbp, total = 0, hour = 0;
+const tries = new Map(); // ip -> ghalat koshishein
 const getDb = () => (dbp ||= connect().catch((e) => { dbp = null; throw e; }));
 
 const token = (req) => /(?:^|;\s*)sid=([a-f0-9]{64})/.exec(req.headers.cookie || '')?.[1];
@@ -14,14 +15,18 @@ const cookie = (req, value, age) => `sid=${value}; Path=/; HttpOnly; SameSite=St
 
 module.exports = (app) => {
   app.post('/api/login', async (req, res) => {
-    if (Date.now() < lockedUntil) return res.status(429).json({ error: '15 minute baad koshish karein' });
-    if (++fails >= 5) { lockedUntil = Date.now() + 15 * 60000; fails = 0; }
+    const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
+    if (Date.now() - hour > 3600000) { hour = Date.now(); total = 0; tries.clear(); }
+    const t0 = tries.get(ip) || { n: 0, until: 0 };
+    if (Date.now() < t0.until || ++total > 100) return res.status(429).json({ error: 'Thori der baad koshish karein' });
+    if (++t0.n >= 5) { t0.until = Date.now() + 15 * 60000; t0.n = 0; }
+    tries.set(ip, t0);
     const { email = '', password = '' } = req.body || {};
     const db = await getDb();
     const user = await db.collection('users').findOne({ _id: String(email).trim().toLowerCase() });
     const ok = user && crypto.timingSafeEqual(await scrypt(String(password), user.salt, 64), Buffer.from(user.hash, 'hex'));
     if (!ok) return res.status(401).json({ error: 'Email ya password ghalat' });
-    fails = 0; lockedUntil = 0;
+    tries.delete(ip); total = 0;
     const t = crypto.randomBytes(32).toString('hex');
     await db.collection('sessions').insertOne({ _id: sha(t), expires: new Date(Date.now() + DAYS * 864e5) });
     res.set('Set-Cookie', cookie(req, t, DAYS * 86400)).json({ ok: true });
@@ -33,6 +38,11 @@ module.exports = (app) => {
     const s = t && await (await getDb()).collection('sessions').findOne({ _id: sha(t) });
     if (!s || s.expires < new Date()) return res.status(401).json({ error: 'Login karein' });
     next();
+  });
+
+  app.post('/api/logout-all', async (req, res) => {
+    await (await getDb()).collection('sessions').deleteMany({});
+    res.set('Set-Cookie', cookie(req, '', 0)).json({ ok: true });
   });
 
   app.post('/api/logout', async (req, res) => {
