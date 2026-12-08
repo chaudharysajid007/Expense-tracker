@@ -1,87 +1,142 @@
 const $ = (id) => document.getElementById(id);
 const money = (n) => 'Rs ' + Number(n).toLocaleString('en-US');
-let state;
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+let state, tab = 'kharcha', person = null, editing = null, salary = 0, picked = [], busy = false;
 
 function h(tag, props, ...kids) {
   const e = document.createElement(tag);
   Object.assign(e, props || {});
-  kids.flat().forEach((k) => e.append(k));
+  e.append(...kids.flat().filter(Boolean));
   return e;
 }
+const card = (...kids) => h('div', { className: 'card' }, ...kids);
+const input = (placeholder, value = '', type = 'text') => h('input', { placeholder, type, value });
+const button = (text, fn, className = '') => h('button', { textContent: text, className, onclick: async () => {
+  if (busy) return; // double tap se do entry na banein
+  busy = true;
+  try { await fn(); } catch (e) { alert(e.message); }
+  busy = false;
+} });
 
 async function api(url, body) {
-  const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined;
-  const r = await fetch(url, opt);
+  const r = await fetch(url, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (r.status === 401 && url !== '/api/login') showLogin();
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || 'Error');
   return j;
 }
+async function load() { state = await api('/api/state'); draw(); }
+async function send(url, body) { await api(url, body); editing = null; await load(); }
 
-const guard = (fn) => async () => {
-  try { await fn(); } catch (e) { alert(e.message); }
-};
-
-function expenseBox() {
-  const input = h('input', { placeholder: '1875rs mb idc' });
-  const prev = h('div');
-  const btn = h('button', { textContent: 'Samjho', onclick: guard(async () => {
-    const p = await api('/api/parse', { kind: 'expense', line: input.value });
-    const a = h('input', { type: 'number', value: p.amount });
-    const c = h('input', { value: p.channel, placeholder: 'channel' });
-    const r = h('input', { value: p.reason, placeholder: 'wajah' });
-    prev.replaceChildren(a, c, r, h('button', { textContent: 'Save', onclick: guard(async () => {
-      await api('/api/expenses', { amount: +a.value, channel: c.value, reason: r.value });
-      await load();
-    }) }));
-  }) });
-  return h('section', {}, h('h2', { textContent: 'Kharcha (sirf online)' }), input, btn, prev);
+// "2k", "10,000rs", "2 lakh" sab chalte hain
+function amountOf(text) {
+  const m = String(text).toLowerCase().replace(/,/g, '').trim().match(/^(\d+(?:\.\d+)?)\s*(k|hazar|hazaar|lac|lakh)?\s*(rs)?$/);
+  return m ? Math.round(m[1] * (!m[2] ? 1 : m[2][0] === 'l' ? 1e5 : 1e3)) : 0;
 }
 
-
-function udhaarBox() {
-  const input = h('input', { placeholder: 'baji 400 package' });
-  const send = (sign) => guard(async () => {
-    const p = await api('/api/parse', { kind: 'udhaar', line: input.value });
-    const txt = p.person + ' | ' + money(p.amount) + ' | ' + (sign > 0 ? 'unhon ne dene hain' : 'unhon ne diye') + ' | ' + p.note + '\nSave?';
-    if (!confirm(txt)) return;
-    await api('/api/udhaar', { person: p.person, amount: p.amount, sign, note: p.note });
-    await load();
-  });
-  return h('section', {}, h('h2', { textContent: 'Udhaar' }), input,
-    h('button', { textContent: 'Unhon ne dene hain (+)', onclick: send(1) }),
-    h('button', { textContent: 'Unhon ne diye (-)', onclick: send(-1) }));
-}
-
-function peopleBox() {
-  const log = h('div');
-  const rows = state.people.map((p) => h('div', { className: 'row', onclick: guard(async () => {
-    const items = await api('/api/udhaar/' + encodeURIComponent(p.name));
-    log.replaceChildren(h('h3', { textContent: p.name }), ...items.map((u) =>
-      h('div', { className: 'row' }, h('span', { textContent: u.date + '  ' + (u.sign > 0 ? '+' : '-') + '  ' + u.note }), h('b', { textContent: money(u.amount) }))));
-  }) }, h('span', { textContent: p.name }),
-  h('b', { textContent: (p.balance >= 0 ? 'unhon ne dene hain ' : 'mujhe dene hain ') + money(Math.abs(p.balance)) })));
-  return h('section', {}, h('h2', { textContent: 'Log' }), rows, log);
-}
-
-async function load() {
-  state = await api('/api/state');
-  $('app').replaceChildren(expenseBox(), pendingBox(), udhaarBox(), peopleBox(), logoutButton());
-}
-load().catch(() => {});
 function showLogin() {
-  const email = h('input', { type: 'email', placeholder: 'Email' });
-  const pass = h('input', { type: 'password', placeholder: 'Password' });
-  const btn = h('button', { textContent: 'Login', onclick: guard(async () => {
+  $('tabs').hidden = true;
+  const email = input('Email', '', 'email');
+  const pass = input('Password', '', 'password');
+  $('app').replaceChildren(card(h('h2', { textContent: 'Login' }), email, pass, button('Login', async () => {
     await api('/api/login', { email: email.value, password: pass.value });
     await load();
-  }) });
-  $('app').replaceChildren(h('section', {}, email, pass, btn));
+  }, 'main')));
 }
 
-function logoutButton() {
-  return h('button', { textContent: 'Logout', onclick: guard(async () => {
-    await api('/api/logout', {});
-    showLogin();
-  }) });
+function draw() {
+  $('tabs').hidden = false;
+  $('tabs').replaceChildren(...['kharcha', 'udhaar'].map((t) =>
+    h('button', { textContent: t === 'kharcha' ? 'Kharcha' : 'Udhaar', className: tab === t ? 'on' : '',
+      onclick: () => { tab = t; person = null; editing = null; salary = 0; picked = []; draw(); } })));
+  const page = tab === 'kharcha' ? kharcha() : person ? personPage() : people();
+  $('app').replaceChildren(...page.filter(Boolean));
 }
+
+/* ---------- Kharcha ---------- */
+function expenseForm(e) {
+  const amount = input('Rakam', e.amount);
+  const channel = input('Bank (mb, ep, jc...) ya khali', e.channel);
+  const reason = input('Wajah', e.reason);
+  const date = input('', e.date || today(), 'date');
+  return card(amount, channel, reason, date, h('div', { className: 'buttons' },
+    button('Save', () => send('/api/expenses', { id: e.id, amount: amountOf(amount.value), channel: channel.value, reason: reason.value, date: date.value }), 'main'),
+    e.id && button('Delete', async () => { if (confirm('Delete karein?')) await send('/api/expenses/delete', { id: e.id }); }, 'danger'),
+    button('Cancel', () => { editing = null; draw(); })));
+}
+
+function kharcha() {
+  const total = state.pending.reduce((t, e) => t + e.amount, 0);
+  const line = input('1875rs mb idc');
+  const rows = state.pending.map((e) => h('div', { className: 'row', onclick: async () => {
+    if (!state.wallet) return alert('Jama salary 0 hai. Pehle salary daalein.');
+    const cut = Math.min(state.wallet, e.amount);
+    if (!confirm((e.reason || 'Kharcha') + ': ' + money(cut) + ' salary se kaatein?')) return;
+    try { await send('/api/pay', { id: e.id, v: state.v }); } catch (err) { alert(err.message); }
+  } },
+  h('div', null, h('div', { textContent: e.reason || '(wajah nahi)' }), h('div', { className: 'mute', textContent: e.date + ' ' + e.channel })),
+  h('div', null, h('b', { textContent: money(e.amount) + '  ' }),
+    h('button', { textContent: '✎', onclick: (ev) => { ev.stopPropagation(); editing = e; draw(); scrollTo(0, 0); } }))));
+  const salaryInput = input('Salary kitni aayi?');
+  const last = state.lastSalary;
+  return [
+    card(h('div', { className: 'mute', textContent: 'Baaqi kharche' }), h('div', { className: 'total', textContent: money(total) }),
+      h('div', { className: 'mute', textContent: 'Jama salary' }), h('div', { className: 'total', textContent: money(state.wallet) })),
+    editing ? expenseForm(editing) : card(line, button('Add', async () => { editing = await api('/api/parse', { line: line.value }); draw(); }, 'main')),
+    rows.length && card(h('div', { className: 'mute', textContent: 'Kaatne ke liye line par tap karein' }), rows),
+    card(salaryInput, button('Salary jama karo', async () => {
+      const salary = amountOf(salaryInput.value);
+      if (!salary) throw new Error('Salary likhein');
+      await send('/api/salary', { salary });
+    }, 'main'), last && button('Aakhri salary hatao', async () => {
+      if (confirm(money(last.salary) + ' (' + last.date + ') hatayein?')) await send('/api/salary/undo', {});
+    }, 'danger')),
+    button('Logout', async () => { await api('/api/logout', {}); showLogin(); }),
+  ];
+}
+
+/* ---------- Udhaar ---------- */
+const balance = (name) => state.udhaar.filter((u) => u.person === name).reduce((t, u) => t + u.sign * u.amount, 0);
+const status = (n) => (n > 0 ? 'Un ne dene hain ' : n < 0 ? 'Mere paas un ke ' : 'Hisaab clear ') + (n ? money(Math.abs(n)) : '');
+
+function people() {
+  const names = [...new Set(state.udhaar.map((u) => u.person))];
+  const fresh = input('Naye bande ka naam');
+  return [
+    names.length && card(names.map((n) => h('div', { className: 'row', onclick: () => { person = n; draw(); } },
+      h('span', { className: 'name', textContent: n }), h('b', { textContent: status(balance(n)) })))),
+    card(fresh, button('Naya banda', () => { person = fresh.value.trim().toLowerCase(); if (person) draw(); }, 'main')),
+  ];
+}
+
+function personPage() {
+  const e = editing || {};
+  const amount = input('Rakam', e.amount || '');
+  const note = input('Kya hua? (note)', e.note);
+  const date = input('', e.date || today(), 'date');
+  const save = (sign) => () => send('/api/udhaar', { id: e.id, person, sign, amount: amountOf(amount.value), note: note.value, date: date.value });
+  const total = balance(person);
+  const newTotal = input('Naya total (jaise 5000 ya -400)');
+  const log = state.udhaar.filter((u) => u.person === person).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  return [
+    button('← Sab log', () => { person = null; editing = null; draw(); }),
+    card(h('h2', { className: 'name', textContent: person }), h('div', { className: 'total', textContent: status(total) })),
+    log.length && card(log.map((u) => h('div', { className: 'row', onclick: () => { editing = u; draw(); } },
+      h('div', null, h('div', { textContent: u.note || (u.sign > 0 ? 'Udhaar' : 'Waapis') }), h('div', { className: 'mute', textContent: u.date })),
+      h('b', { textContent: u.sign ? (u.sign > 0 ? '+ ' : '− ') + money(u.amount) : 'note' })))),
+    card(e.id && h('p', { textContent: 'Edit: qism wala button dabayein' }), amount, note, date, h('div', { className: 'buttons' },
+      button('+ Udhaar', save(1), 'main'), button('− Waapis', save(-1), 'main'), button('Sirf note', save(0))),
+      e.id && h('div', { className: 'buttons' },
+        button('Delete', async () => { if (confirm('Delete karein?')) await send('/api/udhaar/delete', { id: e.id }); }, 'danger'),
+        button('Cancel', () => { editing = null; draw(); }))),
+    card(newTotal, button('Set', async () => {
+      const text = newTotal.value.trim();
+      const target = amountOf(text.replace(/^-/, '')) * (text.startsWith('-') ? -1 : 1);
+      if (!target && text !== '0') throw new Error('Total likhein');
+      const diff = target - total;
+      if (diff) await send('/api/udhaar', { person, sign: Math.sign(diff), amount: Math.abs(diff), note: 'Total haath se set kiya' });
+    })),
+  ];
+}
+
+load().catch(() => {});
