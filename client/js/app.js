@@ -54,13 +54,22 @@ const eye = () => h('button', { className: 'eye', onclick: () => document.body.c
 const amt = (text, className = '') => h('b', { className: 'amt ' + className, textContent: text });
 document.addEventListener('visibilitychange', () => { if (document.hidden) document.body.classList.add('private'); });
 
+// password dekhne wali aankh
+function passBox(pass) {
+  const show = h('button', { type: 'button', textContent: '🙈', ariaLabel: 'Password dikhayein', onclick: () => {
+    pass.type = pass.type === 'password' ? 'text' : 'password';
+    show.textContent = pass.type === 'password' ? '🙈' : '👁';
+  } });
+  return h('div', { className: 'passbox' }, pass, show);
+}
+
 function showLogin() {
   $('tabs').hidden = true;
   document.body.classList.add('private');
   const email = input('Email', '', 'email');
   const pass = input('Password', '', 'password');
   $('app').replaceChildren(h('div', { className: 'login' }, h('div', { className: 'logo', textContent: '🔐' }),
-    h('h1', { textContent: 'Meri diary' }), h('p', { className: 'mute', textContent: 'Sirf aap ke liye' }), email, pass,
+    h('h1', { textContent: 'Meri diary' }), h('p', { className: 'mute', textContent: 'Sirf aap ke liye' }), email, passBox(pass),
     button('Kholo', async () => {
       await api('/api/login', { email: email.value, password: pass.value });
       await load();

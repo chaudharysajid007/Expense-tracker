@@ -91,6 +91,9 @@ button.main { font-weight: 700; }
 .login h1 { margin: 0 0 4px; }
 .login p { margin: 0 0 28px; }
 .login input { background: var(--card); padding: 15px; }
+.passbox { position: relative; }
+.passbox input { padding-right: 56px; }
+.passbox button { position: absolute; right: 4px; top: 0; bottom: 8px; width: 48px; padding: 0; border: 0; background: none; font-size: 20px; }
 nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 0 14px; font-size: 12px; }
 nav button.on { color: #9d86ff; }
 nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
