@@ -171,7 +171,9 @@ app.post('/api/pay/auto/undo', async (req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, '..', 'client')));
-app.use((err, req, res, next) => res.status(400).json({ error: err.message }));
+// database tak net na pahunche to 503, taake app samjhe "net nahi"
+const noNet = (e) => /^Mongo(?!Server)|MongoServerSelection/.test(e.name) || /ENOTFOUND|ETIMEOUT|EAI_AGAIN|ECONN|ENETUNREACH/.test(e.code);
+app.use((err, req, res, next) => res.status(noNet(err) ? 503 : 400).json({ error: err.message }));
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log('Server chal gaya, port', PORT));

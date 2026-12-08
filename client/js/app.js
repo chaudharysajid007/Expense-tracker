@@ -21,7 +21,13 @@ const button = (text, fn, className = '') => h('button', { textContent: text, cl
 } });
 
 async function api(url, body) {
-  const r = await fetch(url, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const options = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
+  // paise wali POST ko beech mein mat kaato, warna do entry ban sakti hain
+  if (url.startsWith('/api/diary') || url === '/api/state') options.signal = AbortSignal.timeout(12000);
+  let r;
+  try { r = await fetch(url, options); } catch { r = null; }
+  offline = !r || r.status === 503;
+  if (offline) throw Object.assign(new Error('Net nahi hai'), { offline: true });
   if (r.status === 401 && url !== '/api/login') showLogin();
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || 'Error');
@@ -66,7 +72,7 @@ function draw() {
   $('tabs').replaceChildren(...['diary', 'kharcha', 'udhaar', 'search'].map((t) =>
     h('button', { innerHTML: '<svg viewBox="0 0 24 24">' + ICONS[t] + '</svg>' + t[0].toUpperCase() + t.slice(1), className: tab === t ? 'on' : '',
       onclick: () => { fromSearch = false; tab = t; person = null; editing = null; salary = 0; picked = []; draw(); } })));
-  if (tab === 'diary') return diaryList();
+  if (tab === 'diary') return diaryList().catch((e) => (e.offline ? offlineHome() : toast(e.message, true)));
   if (tab === 'search') return searchPage();
   const page = tab === 'kharcha' ? kharcha() : person ? personPage() : people();
   if (fromSearch) page.unshift(button('← Search', () => { fromSearch = false; tab = 'search'; person = null; editing = null; draw(); }, 'wide'));
@@ -148,7 +154,7 @@ function kharcha() {
     last && button('Aakhri salary hatao', async () => {
       if (await sheet(money(last.salary) + ' (' + shortDate(last.date) + ') hatayein?', { ok: 'Hatao', danger: true })) await send('/api/salary/undo', {});
     }, 'danger wide'),
-    button('Logout', async () => { await api('/api/logout', {}); showLogin(); }, 'wide'),
+    button('Logout', async () => { await api('/api/logout', {}); Object.keys(localStorage).forEach((k) => k.startsWith('note-') && localStorage.removeItem(k)); showLogin(); }, 'wide'),
   ];
 }
 
@@ -253,4 +259,5 @@ function personPage() {
   ];
 }
 
-load().catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+load().then(sync).catch((e) => { if (e.offline) offlineHome(); });

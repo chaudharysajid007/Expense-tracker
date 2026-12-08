@@ -40,7 +40,8 @@ async function diaryList() {
   const pick = input('', today(), 'date');
   const streak = h('div', { className: 'mute' });
   const memory = h('div');
-  $('app').replaceChildren(header('Diary', button('+ Aaj', () => openNote(today()), 'main')), streak, h('p'), memory, list, more,
+  const waiting = pendingCard();
+  $('app').replaceChildren(header('Diary', button('+ Aaj', () => openNote(today()), 'main')), streak, h('p'), ...(waiting ? [waiting] : []), memory, list, more,
     card(h('div', { className: 'mute', textContent: 'Kisi aur tareekh ka note' }), pick,
       h('div', { className: 'buttons' }, button('Kholo', () => pick.value && openNote(pick.value)), button('Backup', backupPage))));
   await next();
@@ -56,7 +57,18 @@ async function diaryList() {
 async function openNote(date, query = '') {
   if (flush) await flush();
   flush = null;
-  const note = await api('/api/diary/' + date);
+  let note;
+  try {
+    // pehle phone wala likha bhejo, code chahiye ho to editor poochega
+    if (draftOf(date) && !draftOf(date).stuck) await push(date).catch((e) => { if (e.offline) throw e; });
+    note = await api('/api/diary/' + date);
+    if (note.v) remember(date, note);
+  } catch (e) {
+    if (!e.offline) throw e;
+    const copy = draftOf(date) || copyOf(date);
+    note = copy ? { ...copy, locked: Boolean(copy.done) } : { v: 0, heading: '', body: '', locked: false };
+    if (!copy && date < today()) toast('Is din ka purana likha phone mein nahi. Naya likha neeche judega.');
+  }
   if (note.locked || query) await readNote(date, note, query);
   else editNote(date, note);
   scrollTo(0, 0);
@@ -67,7 +79,7 @@ async function openNote(date, query = '') {
 // ---------- parhne wala mode ----------
 async function readNote(date, note, query) {
   $('tabs').hidden = false;
-  const dict = await api('/api/dict');
+  const dict = await api('/api/dict').catch(() => ({}));
   const heading = h('b', { className: 'pre' });
   const body = h('div', { className: 'pre' });
   const count = h('span', { className: 'mute' });
@@ -114,7 +126,7 @@ async function readNote(date, note, query) {
   });
 
   $('app').replaceChildren(
-    h('div', { className: 'readbar' }, h('div', { className: 'buttons' }, button('← Wapas', draw), edit),
+    h('div', { className: 'readbar' }, h('div', { className: 'buttons' }, button('← Wapas', () => (offline ? offlineHome() : draw())), edit),
       h('div', { className: 'findbar' }, find, button('▲', () => go(-1)), button('▼', () => go(1)), count)),
     card(h('div', { textContent: title(date) + (note.locked ? ' 🔒' : '') }), h('div', { className: 'mute', textContent: weekday(date) }), heading, h('hr'), body));
   show();
@@ -123,29 +135,39 @@ async function readNote(date, note, query) {
 // ---------- likhne wala mode ----------
 function editNote(date, note, pin = '') {
   const key = 'draft-' + date;
+  const before = draftOf(date); // pichli dafa ka reh gaya
   const heading = h('textarea', { className: 'head', rows: 1, placeholder: 'Khaas baatein (bill + jumma + baji ...)', value: note.heading,
     onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); body.focus(); } } });
   const body = h('textarea', { className: 'story', placeholder: 'Aaj ki kahani...', value: note.body });
   const status = h('div', { className: 'mute' });
   let dirty = false, done = false, timer, chain = Promise.resolve();
 
+  // pehle phone mein, phir database mein
+  const store = () => {
+    const old = draftOf(date);
+    try {
+      keep(key, { heading: heading.value, body: body.value, v: old?.v ?? note.v, done: done || old?.done, sent: old?.sent });
+    } catch { status.textContent = 'Phone mein jagah nahi, screenshot le lein!'; }
+  };
   const save = () => (chain = chain.then(async () => {
     clearTimeout(timer);
     if (!dirty) return;
     dirty = false;
+    store();
     try {
-      note.v = (await api('/api/diary/' + date, { heading: heading.value, body: body.value, v: note.v, pin, done })).v;
-      if (!dirty) localStorage.removeItem(key);
-      status.textContent = 'Save ho gaya';
+      const r = await push(date, pin);
+      if (r) note.v = r.v;
+      if (r?.merged) { heading.value = r.merged.heading; body.value = r.merged.body; }
+      status.textContent = 'Database mein save ho gaya ✓';
     } catch (e) {
       dirty = true;
-      status.textContent = 'SAVE NAHI HUA: ' + e.message;
+      status.textContent = e.offline ? '📴 Phone mein save hai. Net aate hi database mein jayega.' : 'SAVE NAHI HUA: ' + e.message;
     }
   }));
   const changed = () => {
     dirty = true;
     status.textContent = 'Likh rahe hain...';
-    try { localStorage.setItem(key, JSON.stringify({ heading: heading.value, body: body.value })); } catch {}
+    store();
     clearTimeout(timer);
     timer = setTimeout(save, 1500);
   };
@@ -156,16 +178,18 @@ function editNote(date, note, pin = '') {
     if (/(^|\n)##$/.test(body.value.slice(0, body.selectionStart))) udhaarInNote(date, body, async () => { changed(); await save(); });
   };
   flush = save;
+  flush.date = date;
 
   $('app').replaceChildren(
     h('div', { className: 'buttons topbar' },
-      button('← Wapas', async () => { await save(); if (!dirty) { flush = null; draw(); } }),
+      button('← Wapas', async () => { await save(); if (!dirty || offline) { flush = null; if (offline) offlineHome(); else draw(); } }),
       button('Done ✓', async () => {
         if (!(heading.value + body.value).trim()) throw new Error('Note khali hai');
         if (!(await sheet('Din mukammal? Note lock ho jayega.', { ok: 'Done' }))) return;
         done = dirty = true;
         await save();
         if (!dirty) await openNote(date);
+        else if (offline) { flush = null; offlineHome(); }
       }, 'main')),
     h('div', { className: 'editor' }, h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), heading, body, status,
       h('div', { className: 'buttons' },
@@ -174,9 +198,8 @@ function editNote(date, note, pin = '') {
   $('tabs').hidden = true; // likhte waqt poori screen
 
   // net band hone se jo reh gaya tha
-  let draft = null;
-  try { draft = JSON.parse(localStorage.getItem(key)); } catch {}
-  if (draft && (draft.body !== note.body || draft.heading !== note.heading) ) {
+  const draft = before;
+  if (draft && (draft.body !== note.body || draft.heading !== note.heading)) {
     sheet('Is note ka unsaved draft mila. Wapas laayein?').then((yes) => {
       if (!yes) return;
       heading.value = draft.heading;
