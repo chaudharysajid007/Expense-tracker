@@ -125,7 +125,7 @@ function historyText(name, log) {
       const rs = u.amount + 'rs';
       const who = out.length ? 'Phir ' + name : Name;
       // khali ya aam sa note ho to poora jumla khud banao
-      const plain = /^(hisaab clear|(udhaa?r|waa?pis)?\s*(liya|liye|diya|diye)?)$/i.test(u.note.trim());
+      const plain = /^(hisaab clear|(udhaa?r|waa?pis)?\s*(liya|liye|diya|diye|dia|kiya|kiye|kia)?)$/i.test(u.note.trim());
       let line;
       if (plain) line = u.sign < 0 ? who + ' ny ' + rs + ' diye' : before < 0 ? who + ' ko ' + rs + ' waapis diye' : who + ' ny udhaar liya ' + rs;
       else if ((u.note.match(TOKEN) || []).map(normal).includes(String(u.amount))) line = u.note;
