@@ -98,6 +98,31 @@ function matcher(text, dict) {
   return { typed, matches: (t) => mains.includes(dict[t] || t) || typed.some((w) => t.startsWith(w)) };
 }
 
+// keyboard band na ho: button dabane se cursor wahin rahe
+const stay = (props) => h('button', { type: 'button', onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(), ...props });
+
+// naam ke saath copy ka button, copy hone par tick
+function copyRow(label, text) {
+  let timer;
+  const copy = stay({ className: 'copy', textContent: '📋', ariaLabel: label + ' copy karo', onclick: async () => {
+    if (!text().trim()) return toast(label + ' khali hai', true);
+    try { await navigator.clipboard.writeText(text()); } catch { return toast('Copy nahi hua', true); }
+    copy.textContent = '✓';
+    clearTimeout(timer);
+    timer = setTimeout(() => (copy.textContent = '📋'), 1500);
+  } });
+  return h('div', { className: 'copyrow' }, h('span', { className: 'mute', textContent: label }), copy);
+}
+
+// likhne wali patti keyboard ke upar chipki rahe
+function placeBar() {
+  const bar = document.querySelector('.kbar');
+  const view = window.visualViewport;
+  if (bar && view) bar.style.bottom = Math.max(0, innerHeight - view.height - view.offsetTop) + 'px';
+}
+window.visualViewport?.addEventListener('resize', placeBar);
+window.visualViewport?.addEventListener('scroll', placeBar);
+
 // ---------- parhne wala mode ----------
 async function readNote(date, note, query) {
   $('tabs').hidden = false;
@@ -148,7 +173,8 @@ async function readNote(date, note, query) {
   $('app').replaceChildren(
     h('div', { className: 'readbar' }, h('div', { className: 'buttons' }, button('← Wapas', () => (offline ? offlineHome() : draw())), edit),
       h('div', { className: 'findbar' }, find, button('▲', () => go(-1)), button('▼', () => go(1)), count)),
-    card(h('div', { textContent: title(date) + (note.locked ? ' 🔒' : '') }), h('div', { className: 'mute', textContent: weekday(date) }), heading, h('hr'), body));
+    card(h('div', { textContent: title(date) + (note.locked ? ' 🔒' : '') }), h('div', { className: 'mute', textContent: weekday(date) }),
+      copyRow('Heading', () => note.heading), heading, h('hr'), copyRow('Diary', () => note.body), body));
   show();
 }
 
@@ -204,14 +230,80 @@ function editNote(date, note, pin = '', query = '', start = 0) {
     try {
       const r = await push(date, pin);
       if (r) note.v = r.v;
-      if (r?.merged) { heading.value = r.merged.heading; body.value = r.merged.body; paint(); }
+      if (r?.merged) { heading.value = r.merged.heading; body.value = r.merged.body; paint(); reset(); }
       status.textContent = 'Database mein save ho gaya ✓';
     } catch (e) {
       dirty = true;
       status.textContent = e.offline ? '📴 Phone mein save hai. Net aate hi database mein jayega.' : 'SAVE NAHI HUA: ' + e.message;
     }
   }));
-  const changed = () => {
+  let past = [], pos = 0, typedAt = 0, typedIn = '';
+  const snap = () => ({ h: heading.value, b: body.value });
+  const same = (x, y) => x.h === y.h && x.b === y.b;
+  const dim = () => {
+    undo.classList.toggle('off', pos === 0);
+    redo.classList.toggle('off', pos === past.length - 1);
+  };
+  const reset = () => { past = [snap()]; pos = 0; typedAt = 0; dim(); };
+  // lagataar likha hua ek hi qadam gina jaye
+  const record = (field, money) => {
+    const now = { ...snap(), money };
+    if (same(now, past[pos])) return;
+    past.length = pos + 1;
+    if (field && pos > 0 && field === typedIn && Date.now() - typedAt < 800 && !past[pos].money) past[pos] = now;
+    else { past.push(now); pos++; }
+    typedAt = Date.now();
+    typedIn = field;
+    dim();
+  };
+  const jumpTo = (step) => {
+    const to = past[pos + step];
+    if (!to) return;
+    const from = past[pos];
+    pos += step;
+    typedAt = 0;
+    const area = to.h !== from.h && to.b === from.b ? heading : body;
+    const old = area === heading ? from.h : from.b, text = area === heading ? to.h : to.b;
+    // cursor wahan jahan badlaav hua
+    let start = 0, end = 0;
+    const short = Math.min(old.length, text.length);
+    while (start < short && old[start] === text[start]) start++;
+    while (end < short - start && old[old.length - 1 - end] === text[text.length - 1 - end]) end++;
+    heading.value = to.h;
+    body.value = to.b;
+    area.focus();
+    area.selectionStart = area.selectionEnd = text.length - end;
+    dim();
+    commit();
+    if (step < 0 && from.money) toast('Sirf diary se hata. Kharcha/udhaar wahan se alag mitayein.');
+  };
+
+  // ** ya ## : likh kar, ya patti ke button se
+  const addLine = async (sign, typed) => {
+    const run = sign === '**' ? kharchaInNote : udhaarInNote;
+    const original = body.value;
+    if (!typed) {
+      // jis line par ho us ke neeche
+      const found = original.indexOf('\n', body.selectionStart);
+      const end = found < 0 ? original.length : found;
+      const mark = (end && original[end - 1] !== '\n' ? '\n' : '') + sign;
+      body.value = original.slice(0, end) + mark + original.slice(end);
+      body.selectionStart = body.selectionEnd = end + mark.length;
+    }
+    const at = body.selectionStart;
+    const clean = body.value.slice(0, at - 2) + body.value.slice(at);
+    let used = false;
+    await run(date, body, async () => {
+      used = true;
+      if (typed) past[pos] = { h: heading.value, b: clean };
+      record('', true);
+      commit();
+      await save();
+    });
+    if (!used && !typed) body.value = original; // cancel kiya to nishan hata do
+  };
+
+  const commit = () => {
     dirty = true;
     status.textContent = 'Likh rahe hain...';
     paint();
@@ -219,12 +311,19 @@ function editNote(date, note, pin = '', query = '', start = 0) {
     clearTimeout(timer);
     timer = setTimeout(save, 1500);
   };
-  heading.oninput = changed;
+  const changed = (field) => { record(field); commit(); };
+  heading.oninput = () => changed('h');
   body.oninput = () => {
-    changed();
-    if (/(^|\n)\*\*$/.test(body.value.slice(0, body.selectionStart))) kharchaInNote(date, body, async () => { changed(); await save(); });
-    if (/(^|\n)##$/.test(body.value.slice(0, body.selectionStart))) udhaarInNote(date, body, async () => { changed(); await save(); });
+    changed('b');
+    if (/(^|\n)\*\*$/.test(body.value.slice(0, body.selectionStart))) addLine('**', true);
+    if (/(^|\n)##$/.test(body.value.slice(0, body.selectionStart))) addLine('##', true);
   };
+  const undo = stay({ textContent: '↶', ariaLabel: 'Undo', onclick: () => jumpTo(-1) });
+  const redo = stay({ textContent: '↷', ariaLabel: 'Redo', onclick: () => jumpTo(1) });
+  const bar = h('div', { className: 'kbar' }, undo, redo, h('span'),
+    stay({ textContent: '**', ariaLabel: 'Kharcha', onclick: () => addLine('**') }),
+    stay({ textContent: '##', ariaLabel: 'Udhaar', onclick: () => addLine('##') }));
+  reset();
   flush = save;
   flush.date = date;
 
@@ -241,11 +340,12 @@ function editNote(date, note, pin = '', query = '', start = 0) {
       }, 'main')),
       h('div', { className: 'findbar' }, find,
         h('button', { textContent: '▲', onclick: () => go(-1) }), h('button', { textContent: '▼', onclick: () => go(1) }), count)),
-    h('div', { className: 'editor' }, h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), ...layers.map((l) => l.box), status,
+    h('div', { className: 'editor' }, h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), copyRow('Heading', () => heading.value), layers[0].box, copyRow('Diary', () => body.value), layers[1].box, status,
       h('div', { className: 'buttons' },
-        button('Select kiya lafz jodo', () => linkWord(body)))));
+        button('Select kiya lafz jodo', () => linkWord(body)))), bar);
 
   $('tabs').hidden = true; // likhte waqt poori screen
+  placeBar();
   paint();
   api('/api/dict').then((d) => { dict = d; paint(); }).catch(() => {}).then(() => { if (query) jump(); });
 
@@ -256,7 +356,7 @@ function editNote(date, note, pin = '', query = '', start = 0) {
       if (!yes) return;
       heading.value = draft.heading;
       body.value = draft.body;
-      changed();
+      changed('');
     });
   }
 }
