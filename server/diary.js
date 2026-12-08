@@ -27,7 +27,7 @@ module.exports = (app) => {
     const rows = await (await notes()).find({ _id: { $lt: before } }).sort({ _id: -1 }).limit(30).toArray();
     res.json(rows.map((r) => {
       const n = decrypt(r.data);
-      return { date: r._id, locked: isLocked(r._id, n), preview: (n.heading || n.body).slice(0, 90) };
+      return { date: r._id, locked: isLocked(r._id, n), preview: n.heading || n.body.slice(0, 90) };
     }));
   });
 
