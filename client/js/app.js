@@ -76,13 +76,13 @@ const kharchaLine = (e) => [(e.amount >= 10000 ? e.amount.toLocaleString('en-US'
 function kharcha() {
   const total = state.pending.reduce((t, e) => t + e.amount, 0);
   const line = input('1875rs mb idc');
-  const rows = state.pending.map((e) => h('div', { className: 'row', onclick: async () => {
+  const rows = state.pending.map((e, i) => h('div', { className: 'row', onclick: async () => {
     if (!state.wallet) return toast('Jama salary 0 hai. Pehle salary daalein.', true);
     const cut = Math.min(state.wallet, e.amount);
     if (!(await sheet((e.reason || 'Kharcha') + ': ' + money(cut) + ' salary se kaatein?', { ok: 'Kaato' }))) return;
     try { await send('/api/pay', { id: e.id, v: state.v }); } catch (err) { toast(err.message, true); }
   } },
-  h('div', { textContent: kharchaLine(e) }),
+  h('div', { textContent: (i + 1) + '. ' + kharchaLine(e) }),
   h('div', null,
     h('button', { textContent: '✎', onclick: async (ev) => {
       ev.stopPropagation();
