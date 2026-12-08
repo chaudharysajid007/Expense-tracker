@@ -100,4 +100,4 @@ app.get('/api/udhaar/:person', wrap((req, res) => {
 app.use(express.static(path.join(__dirname, '..', 'client')));
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log('Server chal gaya, port', PORT));
+app.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log('Server chal gaya, port', PORT));

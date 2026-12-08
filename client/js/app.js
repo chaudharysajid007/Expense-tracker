@@ -72,7 +72,7 @@ function peopleBox() {
   const log = h('div');
   const rows = state.people.map((p) => h('div', { className: 'row', onclick: guard(async () => {
     const items = await api('/api/udhaar/' + encodeURIComponent(p.name));
-    log.replaceChildren(h('h3', { textContent: p.name }), items.map((u) =>
+    log.replaceChildren(h('h3', { textContent: p.name }), ...items.map((u) =>
       h('div', { className: 'row' }, h('span', { textContent: u.date + '  ' + (u.sign > 0 ? '+' : '-') + '  ' + u.note }), h('b', { textContent: money(u.amount) }))));
   }) }, h('span', { textContent: p.name }),
   h('b', { textContent: (p.balance >= 0 ? 'unhon ne dene hain ' : 'mujhe dene hain ') + money(Math.abs(p.balance)) })));
