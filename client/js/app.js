@@ -62,8 +62,8 @@ function expenseForm(e) {
   const reason = input('Wajah', e.reason);
   const date = input('', e.date || today(), 'date');
   return card(amount, channel, reason, date, h('div', { className: 'buttons' },
-    button('Save', () => send('/api/expenses', { id: e.id, amount: amountOf(amount.value), channel: channel.value, reason: reason.value, date: date.value }), 'main'),
-    e.id && button('Delete', async () => { if (await sheet('Yeh kharcha delete karein?', { ok: 'Delete', danger: true })) await send('/api/expenses/delete', { id: e.id }); }, 'danger'),
+    button('Save', () => send('/api/expenses', { id: e.id, pin: e.pin, amount: amountOf(amount.value), channel: channel.value, reason: reason.value, date: date.value }), 'main'),
+    e.id && button('Delete', async () => { if (await sheet('Yeh kharcha delete karein?', { ok: 'Delete', danger: true })) await send('/api/expenses/delete', { id: e.id, pin: e.pin }); }, 'danger'),
     button('Cancel', () => { editing = null; draw(); })));
 }
 
@@ -78,7 +78,15 @@ function kharcha() {
   } },
   h('div', null, h('div', { textContent: e.reason || '(wajah nahi)' }), h('div', { className: 'mute', textContent: e.date + ' ' + e.channel })),
   h('div', null, h('b', { textContent: money(e.amount) + '  ' }),
-    h('button', { textContent: '✎', onclick: (ev) => { ev.stopPropagation(); editing = e; draw(); scrollTo(0, 0); } }))));
+    h('button', { textContent: '✎', onclick: async (ev) => {
+      ev.stopPropagation();
+      const pin = await askPin('Edit karne ke liye code');
+      if (!pin) return;
+      try { await api('/api/unlock', { pin }); } catch (err) { return toast(err.message, true); }
+      editing = { ...e, pin };
+      draw();
+      scrollTo(0, 0);
+    } }))));
   const salaryInput = input('Salary kitni aayi?');
   const last = state.lastSalary;
   return [

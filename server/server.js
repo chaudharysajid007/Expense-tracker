@@ -41,6 +41,7 @@ function upsert(d, list, id, entry) {
 
 app.post('/api/expenses', async (req, res) => {
   const { id, amount, channel = '', reason = '', date } = req.body;
+  if (id) require('./diary').checkPin(req.body.pin); // purani line badalna = code
   const name = String(channel).trim();
   const bank = name ? CHANNELS[name.toLowerCase()] : '';
   check(validAmount(amount), 'Rakam theek nahi');
@@ -69,7 +70,7 @@ app.post('/api/udhaar', async (req, res) => {
 for (const [url, key] of [['/api/expenses/delete', 'pending'], ['/api/udhaar/delete', 'udhaar']]) {
   app.post(url, async (req, res) => {
     const { d, v } = await load();
-    if (key === 'udhaar') require('./diary').checkPin(req.body.pin);
+    require('./diary').checkPin(req.body.pin); // kharcha aur udhaar dono
     d[key] = d[key].filter((e) => e.id !== req.body.id);
     await save(d, v);
     res.json({ ok: true });
