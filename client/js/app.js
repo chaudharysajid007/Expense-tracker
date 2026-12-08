@@ -3,7 +3,7 @@ const money = (n) => 'Rs ' + Number(n).toLocaleString('en-US');
 // 2026-12-08 -> 8 Dec 26
 const shortDate = (d) => Number(d.slice(8)) + ' ' + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(d.slice(5, 7)) - 1] + ' ' + d.slice(2, 4);
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
-let state, tab = 'kharcha', person = null, editing = null, salary = 0, picked = [], busy = false;
+let state, tab = 'kharcha', person = null, editing = null, salary = 0, picked = [], busy = false, fromSearch = false;
 
 function h(tag, props, ...kids) {
   const e = document.createElement(tag);
@@ -65,10 +65,11 @@ function draw() {
   $('tabs').hidden = false;
   $('tabs').replaceChildren(...['diary', 'kharcha', 'udhaar', 'search'].map((t) =>
     h('button', { innerHTML: '<svg viewBox="0 0 24 24">' + ICONS[t] + '</svg>' + t[0].toUpperCase() + t.slice(1), className: tab === t ? 'on' : '',
-      onclick: () => { tab = t; person = null; editing = null; salary = 0; picked = []; draw(); } })));
+      onclick: () => { fromSearch = false; tab = t; person = null; editing = null; salary = 0; picked = []; draw(); } })));
   if (tab === 'diary') return diaryList();
   if (tab === 'search') return searchPage();
   const page = tab === 'kharcha' ? kharcha() : person ? personPage() : people();
+  if (fromSearch) page.unshift(button('← Search', () => { fromSearch = false; tab = 'search'; person = null; editing = null; draw(); }, 'wide'));
   $('app').replaceChildren(...page.filter(Boolean));
 }
 

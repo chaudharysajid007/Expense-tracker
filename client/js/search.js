@@ -17,7 +17,7 @@ async function searchPage() {
       const forms = new Set(r.forms);
       list.append(...r.results.map((x) => h('div', { className: 'card', onclick: () => {
         if (x.type === 'diary') return openNote(x.date, lastQuery);
-        tab = x.type; person = x.person || null; load();
+        fromSearch = true; tab = x.type; person = x.person || null; load();
       } }, h('div', { className: 'mute', textContent: (x.date ? title(x.date) + ' · ' : '') + x.type }), h('div', null, mark(x.text, (t) => forms.has(t))))));
       shown += r.results.length;
       count.textContent = r.total + ' jagah mila';
@@ -27,7 +27,8 @@ async function searchPage() {
   };
   q.onkeydown = (e) => { if (e.key === 'Enter') run(); };
 
-  $('app').replaceChildren(card(q, button('Search', run, 'main')), out, button('Dictionary', dictPage));
+  $('app').replaceChildren(card(q, h('div', { className: 'buttons' }, button('Search', run, 'main'),
+    button('✕ Saaf', () => { lastQuery = ''; return searchPage(); }))), out, button('Dictionary', dictPage));
   if (lastQuery) await run();
 }
 

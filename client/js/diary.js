@@ -114,8 +114,8 @@ async function readNote(date, note, query) {
   });
 
   $('app').replaceChildren(
-    h('div', { className: 'buttons' }, button('← Wapas', draw), edit),
-    h('div', { className: 'findbar' }, find, button('▲', () => go(-1)), button('▼', () => go(1)), count),
+    h('div', { className: 'readbar' }, h('div', { className: 'buttons' }, button('← Wapas', draw), edit),
+      h('div', { className: 'findbar' }, find, button('▲', () => go(-1)), button('▼', () => go(1)), count)),
     card(h('div', { textContent: title(date) + (note.locked ? ' 🔒' : '') }), h('div', { className: 'mute', textContent: weekday(date) }), heading, h('hr'), body));
   show();
 }
