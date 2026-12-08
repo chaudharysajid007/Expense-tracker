@@ -22,6 +22,18 @@ function checkPin(pin) {
 
 module.exports = (app) => {
   module.exports.checkPin = checkPin;
+  // lagataar kitne din likha
+  app.get('/api/streak', async (req, res) => {
+    const rows = await (await notes()).find({ _id: { $lt: '9999-99-99' } }, { projection: { _id: 1 } }).sort({ _id: -1 }).toArray();
+    const has = new Set(rows.map((r) => r._id));
+    const day = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }) + 'T00:00:00Z');
+    const key = () => day.toISOString().slice(0, 10);
+    if (!has.has(key())) day.setUTCDate(day.getUTCDate() - 1); // aaj abhi nahi likha
+    let days = 0;
+    for (; has.has(key()); day.setUTCDate(day.getUTCDate() - 1)) days++;
+    res.json({ days });
+  });
+
   app.get('/api/diary', async (req, res) => {
     const before = isDate(req.query.before) ? req.query.before : '9999-99-99';
     const rows = await (await notes()).find({ _id: { $lt: before } }).sort({ _id: -1 }).limit(30).toArray();

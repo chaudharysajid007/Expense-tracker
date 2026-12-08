@@ -26,19 +26,31 @@ function mark(text, matches) {
 // ---------- list ----------
 async function diaryList() {
   const list = h('div');
-  const more = button('Aur purane', () => next());
+  const more = button('Aur purane', () => next(), 'wide');
   let before = '';
   async function next() {
     const rows = await api('/api/diary?before=' + before);
-    list.append(...rows.map((r) => h('div', { className: 'card', onclick: () => openNote(r.date) },
-      h('b', { textContent: title(r.date) + (r.locked ? ' 🔒' : '') }), h('div', { className: 'mute', textContent: weekday(r.date) }), h('div', { textContent: r.preview }))));
+    list.append(...rows.map((r) => h('div', { className: 'card day', onclick: () => openNote(r.date) },
+      h('div', { className: 'date' }, h('b', { textContent: String(Number(r.date.slice(8))) }), utc(r.date, { month: 'short', year: '2-digit' })),
+      h('div', { className: 'text' }, h('div', { textContent: r.preview }),
+        h('div', { className: 'mute', textContent: utc(r.date, { weekday: 'long' }) + (r.locked ? ' · 🔒' : '') })))));
     if (rows.length) before = rows[rows.length - 1].date;
     more.hidden = rows.length < 30;
   }
   const pick = input('', today(), 'date');
-  $('app').replaceChildren(card(button('Aaj ka note', () => openNote(today()), 'main'),
-    h('p', { className: 'mute', textContent: 'Ya kisi aur tareekh ka:' }), pick, button('Kholo', () => pick.value && openNote(pick.value)), button('Backup', backupPage)), list, more);
+  const streak = h('div', { className: 'mute' });
+  const memory = h('div');
+  $('app').replaceChildren(header('Diary', button('+ Aaj', () => openNote(today()), 'main')), streak, h('p'), memory, list, more,
+    card(h('div', { className: 'mute', textContent: 'Kisi aur tareekh ka note' }), pick,
+      h('div', { className: 'buttons' }, button('Kholo', () => pick.value && openNote(pick.value)), button('Backup', backupPage))));
   await next();
+  // pichle saal ka yehi din
+  const old = (Number(today().slice(0, 4)) - 1) + today().slice(4);
+  const note = await api('/api/diary/' + old);
+  if (note.v) memory.append(h('div', { className: 'card memory', onclick: () => openNote(old) },
+    h('b', { textContent: 'Aaj ke din, 1 saal pehle' }), h('div', { className: 'pre', textContent: note.heading || note.body.slice(0, 120) + '...' })));
+  const { days } = await api('/api/streak');
+  if (days > 1) streak.textContent = '🔥 ' + days + ' din se roz likh rahe ho';
 }
 
 async function openNote(date, query = '') {
@@ -75,7 +87,15 @@ async function readNote(date, note, query) {
     const mains = typed.map((w) => dict[w] || w);
     const matches = (t) => mains.includes(dict[t] || t) || typed.some((w) => w.length > 2 && !/^\d/.test(w) && t.startsWith(w));
     heading.replaceChildren(...mark(note.heading, matches));
-    body.replaceChildren(...mark(note.body, matches));
+    let block = false; // ## ke neeche wali lines
+    body.replaceChildren(...note.body.split('\n').flatMap((line) => {
+      let color = '';
+      if (line.startsWith('##')) { color = 'u'; block = true; }
+      else if (line.startsWith('*')) color = 'k';
+      else if (!line.trim()) block = false;
+      if (!color && block && /waa?pis|diye|clear/i.test(line)) color = 'w';
+      return [h('span', { className: color }, ...mark(line, matches)), '\n'];
+    }));
     marks = [...heading.querySelectorAll('mark'), ...body.querySelectorAll('mark')];
     at = 0;
     count.textContent = !typed.length ? '' : marks.length ? '1 / ' + marks.length : 'nahi mila';

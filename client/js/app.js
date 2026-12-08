@@ -36,20 +36,35 @@ function amountOf(text) {
   return m ? Math.round(m[1] * (!m[2] ? 1 : m[2][0] === 'l' ? 1e5 : 1e3)) : 0;
 }
 
+const ICONS = {
+  diary: '<path d="M6 3h12v18H6zM10 3v18"/>',
+  kharcha: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M16 13h2M6 6l10-3v3"/>',
+  udhaar: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"/>',
+  search: '<circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6"/>',
+};
+// rakam chhupi rehti hai, aankh dabane par khulti hai
+const header = (text, ...right) => h('div', { className: 'head-row' }, h('h1', { textContent: text }), ...right);
+const eye = () => h('button', { className: 'eye', onclick: () => document.body.classList.toggle('private') });
+const amt = (text, className = '') => h('b', { className: 'amt ' + className, textContent: text });
+document.addEventListener('visibilitychange', () => { if (document.hidden) document.body.classList.add('private'); });
+
 function showLogin() {
   $('tabs').hidden = true;
+  document.body.classList.add('private');
   const email = input('Email', '', 'email');
   const pass = input('Password', '', 'password');
-  $('app').replaceChildren(card(h('h2', { textContent: 'Login' }), email, pass, button('Login', async () => {
-    await api('/api/login', { email: email.value, password: pass.value });
-    await load();
-  }, 'main')));
+  $('app').replaceChildren(h('div', { className: 'login' }, h('div', { className: 'logo', textContent: '🔐' }),
+    h('h1', { textContent: 'Meri diary' }), h('p', { className: 'mute', textContent: 'Sirf aap ke liye' }), email, pass,
+    button('Kholo', async () => {
+      await api('/api/login', { email: email.value, password: pass.value });
+      await load();
+    }, 'main wide')));
 }
 
 function draw() {
   $('tabs').hidden = false;
   $('tabs').replaceChildren(...['diary', 'kharcha', 'udhaar', 'search'].map((t) =>
-    h('button', { textContent: t[0].toUpperCase() + t.slice(1), className: tab === t ? 'on' : '',
+    h('button', { innerHTML: '<svg viewBox="0 0 24 24">' + ICONS[t] + '</svg>' + t[0].toUpperCase() + t.slice(1), className: tab === t ? 'on' : '',
       onclick: () => { tab = t; person = null; editing = null; salary = 0; picked = []; draw(); } })));
   if (tab === 'diary') return diaryList();
   if (tab === 'search') return searchPage();
@@ -89,7 +104,7 @@ async function autoCut() {
 
 function kharcha() {
   const total = state.pending.reduce((t, e) => t + e.amount, 0);
-  const line = input('1875rs mb idc');
+  const line = input('Naya kharcha: 1875rs mb idc');
   const rows = state.pending.map((e, i) => h('div', { className: 'row', onclick: async () => {
     if (!state.wallet) return toast('Jama salary 0 hai. Pehle salary daalein.', true);
     const cut = Math.min(state.wallet, e.amount);
@@ -97,37 +112,42 @@ function kharcha() {
     try { await send('/api/pay', { id: e.id, v: state.v }); } catch (err) { toast(err.message, true); }
   } },
   h('span', { className: 'num', textContent: String(i + 1) }),
-  h('div', { className: 'text' }, h('b', { textContent: kharchaLine(e).split(' ')[0] }), ' ' + kharchaLine(e).split(' ').slice(1).join(' ')),
-  h('div', null,
-    h('button', { textContent: '✎', onclick: async (ev) => {
-      ev.stopPropagation();
-      const pin = await askPin('Edit karne ke liye code');
-      if (!pin) return;
-      try { await api('/api/unlock', { pin }); } catch (err) { return toast(err.message, true); }
-      editing = { ...e, pin };
-      draw();
-      scrollTo(0, 0);
-    } }))));
-  const salaryInput = input('Salary kitni aayi?');
+  h('div', { className: 'text' }, [e.reason, BANKS[e.channel]].filter(Boolean).join(' · ') || 'Kharcha'),
+  amt('− ' + e.amount.toLocaleString('en-US'), 'r'),
+  h('button', { textContent: '✎', onclick: async (ev) => {
+    ev.stopPropagation();
+    const pin = await askPin('Edit karne ke liye code');
+    if (!pin) return;
+    try { await api('/api/unlock', { pin }); } catch (err) { return toast(err.message, true); }
+    editing = { ...e, pin };
+    draw();
+    scrollTo(0, 0);
+  } })));
   const last = state.lastSalary;
+  const box = (kind, label, n, color) => h('div', { className: 'card ' + kind },
+    h('div', { className: 'mute', textContent: label }), h('div', { className: 'total' }, amt(money(n), color)));
   return [
-    card(h('div', { className: 'mute', textContent: 'Baaqi kharche' }), h('div', { className: 'total', textContent: money(total) }),
-      h('div', { className: 'mute', textContent: 'Jama salary' }), h('div', { className: 'total', textContent: money(state.wallet) })),
-    editing ? expenseForm(editing) : card(line, button('Add', async () => { editing = await api('/api/parse', { line: line.value }); draw(); }, 'main')),
-    rows.length && card(h('div', { className: 'mute', textContent: 'Kaatne ke liye line par tap karein' }), rows),
-    card(salaryInput, h('div', { className: 'buttons' }, button('Salary jama', async () => {
-      const salary = amountOf(salaryInput.value);
-      if (!salary) throw new Error('Salary likhein');
+    header('Kharcha', eye()),
+    box('in', 'Jama salary', state.wallet, 'g'),
+    box('out', 'Kharcha baaqi', total, 'r'),
+    editing ? expenseForm(editing) : card(line, button('Add', async () => { editing = await api('/api/parse', { line: line.value }); draw(); }, 'main wide')),
+    h('div', { className: 'buttons' }, button('Salary jama', async () => {
+      const text = await askText('Salary kitni aayi?');
+      if (!text) return;
+      const salary = amountOf(text);
+      if (!salary) throw new Error('Salary theek likhein');
       await send('/api/salary', { salary });
-    }, 'main'),
-    button('Auto kaato', autoCut, 'main')),
+    }), button('Auto kaato', autoCut)),
+    h('p'),
+    rows.length && card(h('div', { className: 'mute', textContent: 'Kaatne ke liye line par tap karein' }), rows),
     state.canUndo && button('Auto katoti wapas lo', async () => {
       const pin = await askPin('Aakhri auto katoti wapas lene ke liye code');
       if (pin) await send('/api/pay/auto/undo', { pin });
-    }, 'wide'), last && button('Aakhri salary hatao', async () => {
+    }, 'wide'),
+    last && button('Aakhri salary hatao', async () => {
       if (await sheet(money(last.salary) + ' (' + shortDate(last.date) + ') hatayein?', { ok: 'Hatao', danger: true })) await send('/api/salary/undo', {});
-    }, 'danger wide')),
-    button('Logout', async () => { await api('/api/logout', {}); showLogin(); }),
+    }, 'danger wide'),
+    button('Logout', async () => { await api('/api/logout', {}); showLogin(); }, 'wide'),
   ];
 }
 
@@ -138,11 +158,19 @@ const status = (n) => (n > 0 ? 'Ny deny hai ' + money(n) : n < 0 ? 'Ky mery paas
 function people() {
   const names = [...new Set(state.udhaar.map((u) => u.person))];
   const fresh = input('Naye bande ka naam');
+  const totals = names.map(balance);
+  const sumOf = (list) => money(Math.abs(list.reduce((t, n) => t + n, 0)));
+  const box = (label, value, color) => card(h('div', { className: 'mute', textContent: label }), amt(value, color));
   return [
-    names.length && card(names.map((n) => h('div', { className: 'row', onclick: () => { person = n; draw(); } },
-      h('span', { className: 'name', textContent: n }), h('b', { textContent: status(balance(n)) })))),
-    card(fresh, button('Naya banda', () => { person = fresh.value.trim().toLowerCase(); if (person) draw(); }, 'main')),
-  ];
+    header('Udhaar', eye()),
+    h('div', { className: 'pair' }, box('Lene hain', sumOf(totals.filter((n) => n > 0)), 'g'), box('Dene hain', sumOf(totals.filter((n) => n < 0)), 'r')),
+    names.map((name, i) => h('div', { className: 'card day', onclick: () => { person = name; draw(); } },
+      h('div', { className: 'av', textContent: name[0] }),
+      h('div', { className: 'text' }, h('b', { className: 'name', textContent: name }),
+        h('div', { className: 'mute', textContent: totals[i] > 0 ? 'Ny deny hai' : totals[i] < 0 ? 'Ky mery paas' : 'Hisaab clear' })),
+      totals[i] && amt(money(Math.abs(totals[i])), totals[i] > 0 ? 'g' : 'r'))),
+    card(fresh, button('Naya banda', () => { person = fresh.value.trim().toLowerCase(); if (person) draw(); }, 'main wide')),
+  ].flat();
 }
 
 // history aap ke apne andaaz mein: har entry ke neeche "Ab ..." wala hisaab
@@ -188,13 +216,14 @@ function personPage() {
   const newTotal = input('Naya total (jaise 5000 ya -400)');
   const log = state.udhaar.filter((u) => u.person === person).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   return [
-    button('← Sab log', () => { person = null; editing = null; draw(); }),
-    card(h('h2', { className: 'name', textContent: person }), h('div', { className: 'total', textContent: status(total) })),
+    header('Udhaar', eye()),
+    button('← Sab log', () => { person = null; editing = null; draw(); }, 'wide'),
+    card(h('h2', { className: 'name', textContent: person }), h('div', { className: 'total' }, amt(status(total), total > 0 ? 'g' : total < 0 ? 'r' : ''))),
     log.length && card(log.map((u) => h('div', { className: 'row', onclick: () => { editing = u; draw(); } },
-      h('div', null, h('div', { textContent: u.note || (u.sign > 0 ? 'Udhaar' : 'Waapis') }), h('div', { className: 'mute', textContent: shortDate(u.date) })),
-      h('b', { textContent: u.sign ? (u.sign > 0 ? '+ ' : '− ') + money(u.amount) : 'note' })))),
+      h('div', null, h('div', { className: 'amt', textContent: u.note || (u.sign > 0 ? 'Udhaar' : 'Waapis') }), h('div', { className: 'mute', textContent: shortDate(u.date) })),
+      u.sign ? amt((u.sign > 0 ? '− ' : '+ ') + money(u.amount), u.sign > 0 ? 'r' : 'g') : h('span', { className: 'mute', textContent: 'note' })))),
     card(e.id && h('p', { textContent: 'Edit: qism wala button dabayein' }), amount, note, date, h('div', { className: 'buttons' },
-      button('+ Udhaar', save(1), 'main'), button('− Waapis', save(-1), 'main'), button('Sirf note', save(0))),
+      button('− Udhaar', save(1), 'r'), button('+ Waapis', save(-1), 'g'), button('Sirf note', save(0))),
       e.id && h('div', { className: 'buttons' },
         button('Delete', async () => { const pin = await askPin('Yeh entry delete karne ke liye code', true); if (pin) await send('/api/udhaar/delete', { id: e.id, pin }); }, 'danger'),
         button('Cancel', () => { editing = null; draw(); }))),
