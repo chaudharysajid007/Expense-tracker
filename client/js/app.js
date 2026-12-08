@@ -109,7 +109,7 @@ function kharcha() {
 
 /* ---------- Udhaar ---------- */
 const balance = (name) => state.udhaar.filter((u) => u.person === name).reduce((t, u) => t + u.sign * u.amount, 0);
-const status = (n) => (n > 0 ? 'ne dene hain ' + money(n) : n < 0 ? 'Mere paas ' + money(-n) : 'Hisaab clear');
+const status = (n) => (n > 0 ? 'Ny deny hai ' + money(n) : n < 0 ? 'Ky mery paas ' + money(-n) : 'Hisaab clear');
 
 function people() {
   const names = [...new Set(state.udhaar.map((u) => u.person))];
