@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const money = (n) => 'Rs ' + Number(n).toLocaleString('en-US');
+// 2026-12-08 -> 8 Dec 26
+const shortDate = (d) => Number(d.slice(8)) + ' ' + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(d.slice(5, 7)) - 1] + ' ' + d.slice(2, 4);
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
 let state, tab = 'kharcha', person = null, editing = null, salary = 0, picked = [], busy = false;
 
@@ -76,7 +78,7 @@ function kharcha() {
     if (!(await sheet((e.reason || 'Kharcha') + ': ' + money(cut) + ' salary se kaatein?', { ok: 'Kaato' }))) return;
     try { await send('/api/pay', { id: e.id, v: state.v }); } catch (err) { toast(err.message, true); }
   } },
-  h('div', null, h('div', { textContent: e.reason || '(wajah nahi)' }), h('div', { className: 'mute', textContent: e.date + ' ' + e.channel })),
+  h('div', null, h('div', { textContent: e.reason || '(wajah nahi)' }), h('div', { className: 'mute', textContent: shortDate(e.date) + ' ' + e.channel })),
   h('div', null, h('b', { textContent: money(e.amount) + '  ' }),
     h('button', { textContent: '✎', onclick: async (ev) => {
       ev.stopPropagation();
@@ -99,7 +101,7 @@ function kharcha() {
       if (!salary) throw new Error('Salary likhein');
       await send('/api/salary', { salary });
     }, 'main'), last && button('Aakhri salary hatao', async () => {
-      if (await sheet(money(last.salary) + ' (' + last.date + ') hatayein?', { ok: 'Hatao', danger: true })) await send('/api/salary/undo', {});
+      if (await sheet(money(last.salary) + ' (' + shortDate(last.date) + ') hatayein?', { ok: 'Hatao', danger: true })) await send('/api/salary/undo', {});
     }, 'danger')),
     button('Logout', async () => { await api('/api/logout', {}); showLogin(); }),
   ];
@@ -107,7 +109,7 @@ function kharcha() {
 
 /* ---------- Udhaar ---------- */
 const balance = (name) => state.udhaar.filter((u) => u.person === name).reduce((t, u) => t + u.sign * u.amount, 0);
-const status = (n) => (n > 0 ? 'Un ne dene hain ' : n < 0 ? 'Mere paas un ke ' : 'Hisaab clear ') + (n ? money(Math.abs(n)) : '');
+const status = (n) => (n > 0 ? 'ne dene hain ' + money(n) : n < 0 ? 'Mere paas ' + money(-n) : 'Hisaab clear');
 
 function people() {
   const names = [...new Set(state.udhaar.map((u) => u.person))];
@@ -165,7 +167,7 @@ function personPage() {
     button('← Sab log', () => { person = null; editing = null; draw(); }),
     card(h('h2', { className: 'name', textContent: person }), h('div', { className: 'total', textContent: status(total) })),
     log.length && card(log.map((u) => h('div', { className: 'row', onclick: () => { editing = u; draw(); } },
-      h('div', null, h('div', { textContent: u.note || (u.sign > 0 ? 'Udhaar' : 'Waapis') }), h('div', { className: 'mute', textContent: u.date })),
+      h('div', null, h('div', { textContent: u.note || (u.sign > 0 ? 'Udhaar' : 'Waapis') }), h('div', { className: 'mute', textContent: shortDate(u.date) })),
       h('b', { textContent: u.sign ? (u.sign > 0 ? '+ ' : '− ') + money(u.amount) : 'note' })))),
     card(e.id && h('p', { textContent: 'Edit: qism wala button dabayein' }), amount, note, date, h('div', { className: 'buttons' },
       button('+ Udhaar', save(1), 'main'), button('− Waapis', save(-1), 'main'), button('Sirf note', save(0))),
