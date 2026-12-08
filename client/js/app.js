@@ -111,6 +111,14 @@ function people() {
   ];
 }
 
+// us bande ko bhejne ke liye, is liye alfaaz us ki taraf se
+async function copyHistory(name, log, total) {
+  const lines = log.map((u) => title(u.date) + (u.sign ? '  ' + (u.sign > 0 ? '+ ' : '− ') + money(u.amount) : '') + (u.note ? '  ' + u.note : ''));
+  const end = total > 0 ? 'Aap ne dene hain: ' + money(total) : total < 0 ? 'Mere paas aap ke: ' + money(-total) : 'Hisaab clear hai';
+  await navigator.clipboard.writeText(['*Udhaar hisaab: ' + name + '*', title(today()) + ' tak', '', ...lines, '', '*' + end + '*'].join('\n'));
+  toast('History copy ho gayi');
+}
+
 function personPage() {
   const e = editing || {};
   const amount = input('Rakam', e.amount || '');
@@ -138,6 +146,7 @@ function personPage() {
       const diff = target - total;
       if (diff) await send('/api/udhaar', { person, sign: Math.sign(diff), amount: Math.abs(diff), note: 'Total haath se set kiya' });
     })),
+    log.length && button('📋 History copy karo', () => copyHistory(person, log, total), 'main wide'),
     log.length && h('div', { className: 'buttons' },
       button('Hisaab clear', async () => {
         const pin = await askPin(person + ' ka hisaab 0 karne ke liye code');
