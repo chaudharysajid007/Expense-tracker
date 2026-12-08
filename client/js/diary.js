@@ -130,6 +130,7 @@ function editNote(date, note, pin = '') {
   heading.oninput = changed;
   body.oninput = () => {
     changed();
+    if (/(^|\n)\*\*$/.test(body.value.slice(0, body.selectionStart))) kharchaInNote(date, body, async () => { changed(); await save(); });
     if (/(^|\n)##$/.test(body.value.slice(0, body.selectionStart))) udhaarInNote(date, body, async () => { changed(); await save(); });
   };
   flush = save;
