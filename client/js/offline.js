@@ -1,7 +1,17 @@
 // net na ho to likha phone mein rehta hai, net aate hi database mein
 let offline = false;
 const draftOf = (date) => { try { return JSON.parse(localStorage.getItem('draft-' + date)); } catch { return null; } };
-const keep = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+// phone ki jagah bhar jaye to purani copies (jo sirf nakal hain) hata kar jagah banao
+const keep = (key, value) => {
+  const text = JSON.stringify(value);
+  for (;;) {
+    try { return localStorage.setItem(key, text); } catch (e) {
+      const old = key.startsWith('note-') ? null : Object.keys(localStorage).filter((k) => k.startsWith('note-')).sort()[0];
+      if (!old) throw e;
+      localStorage.removeItem(old);
+    }
+  }
+};
 const pending = () => Object.keys(localStorage).filter((k) => k.startsWith('draft-')).map((k) => k.slice(6))
   .filter((d) => draftOf(d)?.v !== undefined).sort().reverse();
 const text = (n) => n.heading + '\u0000' + n.body;
@@ -11,7 +21,7 @@ const daysAgo = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString('en-C
 function remember(date, n) {
   const from = daysAgo(KEEP_DAYS);
   for (const k of Object.keys(localStorage)) if (k.startsWith('note-') && k.slice(5) < from) localStorage.removeItem(k);
-  if (date >= from) keep('note-' + date, { heading: n.heading, body: n.body, v: n.v, done: n.done, locked: n.locked ?? (n.done ? true : copyOf(date)?.locked) });
+  if (date >= from) { try { keep('note-' + date, { heading: n.heading, body: n.body, v: n.v, done: n.done, locked: n.locked ?? (n.done ? true : copyOf(date)?.locked) }); } catch {} }
 }
 
 // net ho to peeche se saari 60 din ki copy utaaro (server hi asli malik hai)
@@ -24,9 +34,13 @@ async function fetchRecent(force) {
     const rows = await api('/api/diary-recent?days=' + KEEP_DAYS);
     const from = daysAgo(KEEP_DAYS);
     for (const k of Object.keys(localStorage)) if (k.startsWith('note-') && k.slice(5) < from) localStorage.removeItem(k);
+    let used = 0; // copies ke liye hadd, taake likhne ki jagah bachi rahe
     for (const r of rows) {
       if (draftOf(r.date)) continue; // phone ka likha, bhejna baqi
-      try { keep('note-' + r.date, { heading: r.heading, body: r.body, v: r.v, done: r.done, locked: r.locked }); } catch { break; }
+      const copy = { heading: r.heading, body: r.body, v: r.v, done: r.done, locked: r.locked };
+      used += JSON.stringify(copy).length;
+      if (used > 2000000) break;
+      try { keep('note-' + r.date, copy); } catch { break; }
     }
   } catch {}
 }
@@ -55,7 +69,13 @@ async function pushNow(date, pin) {
       const s = await api('/api/diary/' + date);
       const safe = (d.sent === text(s)) || (d.body.startsWith(s.body.trimEnd()) && d.heading.startsWith(s.heading));
       if (!safe && text(s) !== text(d)) {
-        merged = { heading: s.heading || d.heading, body: s.body + '\n\n--- net ke baghair likha ---\n' + (d.heading !== s.heading ? d.heading + '\n' : '') + d.body };
+        const base = d.base; // jo phone ne aakhri dafa database se liya tha
+        if (base && text(base) === text(d)) merged = { heading: s.heading, body: s.body }; // phone ne kuch badla nahi, laptop wala rakho
+        else {
+          const added = base && d.body.startsWith(base.body) ? d.body.slice(base.body.length).replace(/^\n+/, '') : d.body; // sirf phone ka naya hissa
+          const head = base ? (d.heading !== base.heading ? d.heading : '') : (d.heading !== s.heading ? d.heading : '');
+          merged = { heading: s.heading || d.heading, body: s.body + '\n\n--- net ke baghair likha ---\n' + (head ? head + '\n' : '') + added };
+        }
         send = { ...send, ...merged };
       }
       r = await api('/api/diary/' + date, { ...send, v: s.v });
@@ -67,7 +87,7 @@ async function pushNow(date, pin) {
   }
   const now = draftOf(date);
   if (now && text(now) === text(d) && now.done === d.done) localStorage.removeItem('draft-' + date);
-  else if (now) keep('draft-' + date, { ...now, v: r.v });
+  else if (now) keep('draft-' + date, { ...now, v: r.v, base: { heading: send.heading, body: send.body } });
   remember(date, { ...send, v: r.v });
   return { v: r.v, merged };
 }
@@ -128,7 +148,7 @@ async function getMoney() {
 
 function addMoney(url, body) {
   // uid se server do dafa entry nahi banata
-  keep('queue', [...waitingMoney(), { url, body: { ...body, uid: Date.now() + '-' + Math.random().toString(36).slice(2) } }]);
+  try { keep('queue', [...waitingMoney(), { url, body: { ...body, uid: Date.now() + '-' + Math.random().toString(36).slice(2) } }]); } catch { throw new Error('Phone ki jagah bhar gayi, entry save nahi hui'); }
   sendMoney();
 }
 
@@ -146,7 +166,7 @@ const sendMoney = () => (money_ = money_.catch(() => {}).then(async () => {
   if (!flush && !editing && !$('tabs').hidden && (tab === 'kharcha' || tab === 'udhaar')) draw();
 }));
 
-const cacheMoney = (m) => keep('money', { pending: m.pending, udhaar: m.udhaar, wallet: m.wallet });
+const cacheMoney = (m) => { try { keep('money', { pending: m.pending, udhaar: m.udhaar, wallet: m.wallet }); } catch {} };
 const waitingOf = (url) => waitingMoney().filter((q) => q.url === url).map((q) => q.body);
 
 // jo entry abhi database mein nahi gayi
@@ -164,7 +184,7 @@ const waitingCard = (list) => list.length > 0 && card(h('div', { className: 'mut
 function readLine(line) {
   const all = [...line.matchAll(/\d[\d,]*(\.\d+)?\s*((k|hazar|hazaar|lac|lakh)(?![a-z]))?\s*(rs(?![a-z]))?/gi)];
   const m = all.find((x) => x[2] || x[4])
-    || all.find((x) => !/^\s*(kg|kilo|gram|g|ltr|litre|liter|x|pcs|piece|dozen|darjan|din)\b/i.test(line.slice(x.index + x[0].length))) || all[0];
+    || all.find((x) => !/^\s*(kg|kilo|gram|g|ltr|litre|liter|x|pcs|piece|dozen|darjan|din|km|cm|ml|ft|inch|packet|pack|bori|bag|bottle|metre|meter)\b/i.test(line.slice(x.index + x[0].length))) || all[0];
   if (!m) throw new Error('Rakam nahi mili');
   const words = line.replace(m[0], ' ').split(/\s+/).filter(Boolean);
   const at = words.findIndex((w) => /^(mb|meezan|ep|easypaisa|jc|jazzcash|hbl|askari)$/i.test(w));

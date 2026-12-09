@@ -1,19 +1,20 @@
 const CHANNELS = { mb: 'Meezan', meezan: 'Meezan', ep: 'Easypaisa', easypaisa: 'Easypaisa', jc: 'JazzCash', jazzcash: 'JazzCash', hbl: 'HBL', askari: 'Askari' };
 const UNITS = { k: 1e3, hazar: 1e3, hazaar: 1e3, lac: 1e5, lakh: 1e5 };
+const own = (obj, key) => (Object.hasOwn(obj, key) ? obj[key] : undefined); // 'constructor' jaisa lafz na bigaare
 
 function parseAmount(text) {
   // pehle woh number jis ke saath rs/k/lakh ho, warna jo wazan ya ginti na ho
   const all = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)/g)];
   const next = (x) => text.slice(x.index + x[0].length);
   const m = all.find((x) => /^\s*(?:(?:k|hazar|hazaar|lac|lakh)(?=rs\b|\b)|(?:rs|rupees?|ruppes)\b)/i.test(next(x)) || /\brs\.?\s*$/i.test(text.slice(0, x.index)))
-    || all.find((x) => !/^\s*(kg|kilo|gram|g|ltr|litre|liter|x|pcs|piece|dozen|darjan|din)\b/i.test(next(x))) || all[0];
+    || all.find((x) => !/^\s*(kg|kilo|gram|g|ltr|litre|liter|x|pcs|piece|dozen|darjan|din|km|cm|ml|ft|inch|packet|pack|bori|bag|bottle|metre|meter)\b/i.test(next(x))) || all[0];
   if (!m) return null;
   let n = parseFloat(m[1].replace(/,/g, ''));
   let rest = text.slice(m.index + m[0].length);
   const u = rest.match(/^\s*(k|hazar|hazaar|lac|lakh)(?=rs\b|\b)/i);
   if (u) { n *= UNITS[u[1].toLowerCase()]; rest = rest.slice(u[0].length); }
   rest = rest.replace(/^\s*(rs\.?|rupees?|ruppes)\b/i, '');
-  return { amount: Math.round(n), before: text.slice(0, m.index).trim(), after: rest.trim() };
+  return { amount: Math.round(n), before: text.slice(0, m.index).replace(/(^|\s)rs\.?\s*$/i, '$1').trim(), after: rest.trim() };
 }
 
 function parseExpense(line, dict) {
@@ -24,8 +25,8 @@ function parseExpense(line, dict) {
   const reason = [];
   for (const w of words) {
     const k = w.toLowerCase();
-    if (!channel && CHANNELS[k]) channel = CHANNELS[k];
-    else reason.push(dict[k] || w);
+    if (!channel && Object.hasOwn(CHANNELS, k)) channel = CHANNELS[k];
+    else reason.push(own(dict, k) || w);
   }
   return { amount: p.amount, channel, reason: reason.join(' ') };
 }
@@ -34,7 +35,7 @@ function parseUdhaar(line, dict) {
   const p = parseAmount(line);
   if (!p) return null;
   const person = p.before.replace(/\s+(ne|ko|se)$/i, '').trim().toLowerCase();
-  const note = p.after.split(/\s+/).filter(Boolean).map((w) => dict[w.toLowerCase()] || w).join(' ');
+  const note = p.after.split(/\s+/).filter(Boolean).map((w) => own(dict, w.toLowerCase()) || w).join(' ');
   return { person, amount: p.amount, note };
 }
 

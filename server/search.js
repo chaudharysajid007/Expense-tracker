@@ -7,6 +7,7 @@ const START = {
   ghar: 'ghr gharr', waapis: 'wapis waaapis', namaz: 'namaaz nmaz', samaan: 'saman saaman', uper: 'upar upr upper',
 };
 const UNITS = { k: 1e3, hazar: 1e3, hazaar: 1e3, lac: 1e5, lakh: 1e5 };
+const own = (obj, key) => (Object.hasOwn(obj, key) ? obj[key] : undefined); // "constructor" jaisa lafz dictionary na bigaare
 
 // 10k, 10krs, 10,000rs, 10 hazar -> "10000"
 function words(text) {
@@ -43,11 +44,21 @@ function dateOf(q) {
   return (date) => date.endsWith(end) && date.startsWith(year);
 }
 
-let cache = null;
+// Har din ka sirf text + lafzon ke number yaad rakhte hain (chhota). Tukre jab zaroorat ho tab bante hain.
+const vocab = new Map(); // lafz -> number
+const list = [];         // number -> lafz
+const idOf = (w) => {
+  let i = vocab.get(w);
+  if (i === undefined) { i = list.length; list.push(w); vocab.set(w, i); }
+  return i;
+};
+let cache = null, building = null;
 const changed = new Map(); // cache banne ke dauran jo din save hue
 const entry = (date, n) => {
-  const parts = chunks(n.heading + '\n' + n.body);
-  return { date, parts, all: new Set(parts.flatMap((p) => p.w)) };
+  const text = n.heading + '\n' + n.body;
+  const ids = new Set();
+  for (const part of chunks(text)) for (const w of part.w) ids.add(idOf(w));
+  return { date, text, ids: Uint32Array.from(ids) };
 };
 // sirf badla hua din dobara parho, poori diary nahi
 function put(date, note) {
@@ -58,15 +69,19 @@ function put(date, note) {
     cache.sort((a, b) => b.date.localeCompare(a.date));
   }
 }
-async function diary() {
-  if (!cache) {
+// saath-saath kitni bhi search aayein, cache ek hi dafa bane (warna RAM do guna)
+function diary() {
+  if (cache) return cache;
+  building ||= (async () => {
     const col = (await connect()).collection('diary');
     const rows = await col.find({ _id: { $lt: '9999-99-99' } }).sort({ _id: -1 }).limit(20000).toArray();
-    cache = rows.map((r) => entry(r._id, decrypt(r.data)));
+    const made = rows.map((r) => entry(r._id, decrypt(r.data)));
+    cache = made;
     for (const [date, note] of changed) put(date, note);
     changed.clear();
-  }
-  return cache;
+    return cache;
+  })().catch((e) => { building = null; throw e; });
+  return building;
 }
 
 async function dictionary() {
@@ -85,30 +100,44 @@ module.exports = (app) => {
     const { d } = await dictionary();
     // har lafz ke saare roop
     const wanted = words(req.query.q).map((w) => {
-      const main = d.dict[w] || w;
+      const main = own(d.dict, w) || w;
       return new Set([w, main, ...Object.keys(d.dict).filter((k) => d.dict[k] === main)]);
     });
     if (!wanted.length) return res.json({ total: 0, results: [] });
     // adhoora lafz bhi chale: shuru ke harf milne chahiye
     const has = (list, set) => list.some((x) => [...set].some((w) => x.startsWith(w)));
     const onDate = dateOf(req.query.q);
+    // har lafz ke liye: kaun kaun se number (lafz) is se milte hain
+    const rows = await diary();
+    const groups = wanted.map((set) => {
+      const forms = [...set];
+      const hit = new Uint8Array(list.length);
+      for (let i = 0; i < list.length; i++) for (const f of forms) if (list[i].startsWith(f)) { hit[i] = 1; break; }
+      return hit;
+    });
     const results = [];
-    for (const n of await diary()) {
+    for (const n of rows) {
       if (onDate && onDate(n.date)) {
-        results.push({ date: n.date, type: 'diary', onDate: true, text: n.parts[0] ? n.parts[0].t : '' });
+        results.push({ date: n.date, type: 'diary', onDate: true, note: n, first: true });
         continue;
       }
-      const all = [...n.all];
-      if (!wanted.every((set) => has(all, set))) continue;
-      const best = n.parts.find((p) => wanted.every((s) => has(p.w, s))) || n.parts.find((p) => wanted.some((s) => has(p.w, s)));
-      results.push({ date: n.date, type: 'diary', text: best.t });
+      if (!groups.every((hit) => { for (const id of n.ids) if (hit[id]) return true; return false; })) continue;
+      results.push({ date: n.date, type: 'diary', note: n });
     }
     const match = (text) => { const w = words(text); return wanted.every((s) => has(w, s)); };
     for (const u of d.udhaar) if (match([u.person, u.note, u.amount].join(' '))) results.push({ date: u.date, type: 'udhaar', person: u.person, text: u.person + ': ' + u.note + ' ' + (u.amount || '') });
     for (const e of [...d.pending, ...d.archive]) if (match([e.reason, e.channel, e.amount].join(' '))) results.push({ date: e.date, type: 'kharcha', text: e.reason + ' ' + e.channel + ' ' + e.amount });
     results.sort((a, b) => Boolean(b.onDate) - Boolean(a.onDate) || b.date.localeCompare(a.date));
     const from = Number(req.query.from) || 0;
-    res.json({ total: results.length, forms: wanted.flatMap((s) => [...s]), results: results.slice(from, from + 50) });
+    // text sirf unhi ka banao jo is page par dikhne hain
+    const page = results.slice(from, from + 50).map((r) => {
+      if (!r.note) return r;
+      const parts = chunks(r.note.text);
+      if (r.first) return { date: r.date, type: 'diary', onDate: true, text: parts[0] ? parts[0].t : '' };
+      const best = parts.find((p) => wanted.every((s) => has(p.w, s))) || parts.find((p) => wanted.some((s) => has(p.w, s)));
+      return { date: r.date, type: 'diary', text: best.t };
+    });
+    res.json({ total: results.length, forms: wanted.flatMap((s) => [...s]), results: page });
   });
 
   app.get('/api/dict', async (req, res) => res.json((await dictionary()).d.dict));
@@ -118,8 +147,8 @@ module.exports = (app) => {
     const word = clean(req.body.word), same = clean(req.body.same);
     if (!/^[a-z]+$/.test(word) || !/^[a-z]+$/.test(same) || word === same) throw new Error('Do alag lafz likhein (sirf harf)');
     const { d, v } = await dictionary();
-    const main = d.dict[same] || same;
-    const old = d.dict[word] || word;
+    const main = own(d.dict, same) || same;
+    const old = own(d.dict, word) || word;
     for (const k of Object.keys(d.dict)) if (d.dict[k] === old) d.dict[k] = main;
     if (old !== main) d.dict[old] = main;
     if (word !== main) d.dict[word] = main;

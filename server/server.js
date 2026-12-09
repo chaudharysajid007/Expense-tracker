@@ -5,10 +5,16 @@ const { load, save } = require('./store');
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
 const check = (ok, msg) => { if (!ok) throw new Error(msg); };
-const validAmount = (n) => Number.isInteger(n) && n > 0;
-const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+const validAmount = (n) => Number.isInteger(n) && n > 0 && n <= 1e10;
+const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 
 const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
+  if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
+  next();
+});
 app.use(express.json({ limit: '1mb' }));
 require('./auth')(app);
 require('./diary')(app);
@@ -44,12 +50,12 @@ app.post('/api/expenses', async (req, res) => {
   const { id, amount, channel = '', reason = '', date, uid } = req.body;
   if (id) require('./diary').checkPin(req.body.pin); // purani line badalna = code
   const name = String(channel).trim();
-  const bank = name ? CHANNELS[name.toLowerCase()] : '';
+  const bank = name ? (Object.hasOwn(CHANNELS, name.toLowerCase()) ? CHANNELS[name.toLowerCase()] : undefined) : '';
   check(validAmount(amount), 'Rakam theek nahi');
   check(bank !== undefined, 'Bank: mb, ep, jc, hbl, askari ya khali. Cash yahan nahi aata.');
   const { d, v } = await load();
   if (uid && [...d.pending, ...d.archive].some((e) => e.uid === uid)) return res.json({ ok: true });
-  upsert(d, d.pending, id, { date: validDate(date) ? date : id ? '' : today(), amount, channel: bank, reason: String(reason), ...(uid && { uid }) });
+  upsert(d, d.pending, id, { ...(validDate(date) ? { date } : !id && { date: today() }), amount, channel: bank, reason: String(reason), ...(uid && { uid }) });
   await save(d, v);
   res.json({ ok: true });
 });
@@ -66,7 +72,7 @@ app.post('/api/udhaar', async (req, res) => {
   check(sign === 0 ? String(note).trim() : validAmount(amount), sign === 0 ? 'Note likhein' : 'Rakam theek nahi');
   const { d, v } = await load();
   if (uid && d.udhaar.some((e) => e.uid === uid)) return res.json({ ok: true });
-  upsert(d, d.udhaar, id, { date: validDate(date) ? date : today(), person: name, amount, sign, note: String(note), ...(uid && { uid }) });
+  upsert(d, d.udhaar, id, { ...(validDate(date) ? { date } : !id && { date: today() }), person: name, amount, sign, note: String(note), ...(uid && { uid }) });
   await save(d, v);
   res.json({ ok: true });
 });
@@ -179,7 +185,7 @@ app.post('/api/pay/auto/undo', async (req, res) => {
 app.use(express.static(path.join(__dirname, '..', 'client')));
 // database tak net na pahunche to 503, taake app samjhe "net nahi"
 const noNet = (e) => /^Mongo(?!Server)|MongoServerSelection/.test(e.name) || /ENOTFOUND|ETIMEOUT|EAI_AGAIN|ECONN|ENETUNREACH/.test(e.code);
-app.use((err, req, res, next) => res.status(noNet(err) ? 503 : 400).json({ error: err.message }));
+app.use((err, req, res, next) => res.status(noNet(err) ? 503 : 400).json({ error: err.type === 'entity.too.large' ? 'Yeh bahut bara hai (1 MB se zyada)' : err.message }));
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log('Server chal gaya, port', PORT));

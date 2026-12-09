@@ -68,7 +68,8 @@ module.exports = (app) => {
 
   app.post('/api/diary/:date', async (req, res) => {
     const { date } = req.params;
-    const { heading = '', body = '', v, pin, done } = req.body;
+    const { heading, body, v, pin, done } = req.body;
+    if (typeof heading !== 'string' || typeof body !== 'string') throw new Error('Note ghalat hai');
     if (!isDate(date)) throw new Error('Tareekh ghalat');
     const col = await notes();
     const old = await col.findOne({ _id: date });

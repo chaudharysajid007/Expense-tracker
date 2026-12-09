@@ -103,8 +103,9 @@ async function openNote(date, query = '') {
 
 function matcher(text, dict) {
   const typed = (text.match(TOKEN) || []).map(normal);
-  const mains = typed.map((w) => dict[w] || w);
-  return { typed, matches: (t) => mains.includes(dict[t] || t) || typed.some((w) => t.startsWith(w)) };
+  const look = (w) => (Object.hasOwn(dict, w) ? dict[w] : w); // 'constructor' jaisa lafz na bigaare
+  const mains = typed.map(look);
+  return { typed, matches: (t) => mains.includes(look(t)) || typed.some((w) => t.startsWith(w)) };
 }
 
 // keyboard band na ho: button dabane se cursor wahin rahe
@@ -229,7 +230,7 @@ function editNote(date, note, pin = '', query = '', start = 0) {
   const store = () => {
     const old = draftOf(date);
     try {
-      keep(key, { heading: heading.value, body: body.value, v: old?.v ?? note.v, done: done || old?.done, sent: old?.sent });
+      keep(key, { heading: heading.value, body: body.value, v: old?.v ?? note.v, done: done || old?.done, sent: old?.sent, base: old ? old.base : { heading: note.heading, body: note.body } });
     } catch { status.textContent = 'Phone mein jagah nahi, screenshot le lein!'; }
   };
   const save = () => (chain = chain.then(async () => {
@@ -238,8 +239,9 @@ function editNote(date, note, pin = '', query = '', start = 0) {
     dirty = false;
     store();
     try {
+      const sent = { heading: heading.value, body: body.value };
       const r = await push(date, pin);
-      if (r) note.v = r.v;
+      if (r) { note.v = r.v; note.heading = r.merged ? r.merged.heading : sent.heading; note.body = r.merged ? r.merged.body : sent.body; }
       if (r?.merged) { heading.value = r.merged.heading; body.value = r.merged.body; paint(); reset(); }
       status.textContent = 'Database mein save ho gaya ✓';
     } catch (e) {
@@ -352,7 +354,7 @@ function editNote(date, note, pin = '', query = '', start = 0) {
         h('button', { textContent: '▲', onclick: () => go(-1) }), h('button', { textContent: '▼', onclick: () => go(1) }), count)),
     h('div', { className: 'editor' }, h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), copyRow('Heading', () => heading.value), layers[0].box, copyRow('Diary', () => body.value), layers[1].box, status,
       h('div', { className: 'buttons' },
-        button('Select kiya lafz jodo', () => linkWord(body)))), bar);
+        button('Select kiya lafz jodo', async () => { await linkWord(body); dict = await api('/api/dict').catch(() => dict); paint(); }))), bar);
 
   $('tabs').hidden = true; // likhte waqt poori screen
   placeBar();
