@@ -11,7 +11,7 @@ const daysAgo = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString('en-C
 function remember(date, n) {
   const from = daysAgo(KEEP_DAYS);
   for (const k of Object.keys(localStorage)) if (k.startsWith('note-') && k.slice(5) < from) localStorage.removeItem(k);
-  if (date >= from) keep('note-' + date, { heading: n.heading, body: n.body, v: n.v, done: n.done, locked: n.locked });
+  if (date >= from) keep('note-' + date, { heading: n.heading, body: n.body, v: n.v, done: n.done, locked: n.locked ?? (n.done ? true : copyOf(date)?.locked) });
 }
 
 // net ho to peeche se saari 60 din ki copy utaaro (server hi asli malik hai)
