@@ -33,7 +33,15 @@ async function api(url, body) {
   if (!r.ok) throw new Error(j.error || 'Error');
   return j;
 }
-async function load() { state = await api('/api/state'); cacheMoney(state); draw(); }
+let instant = false; // phone ki purani copy dikh rahi hai, server ka jawab baqi hai
+async function load() {
+  state = await api('/api/state');
+  cacheMoney(state);
+  const a = document.activeElement;
+  const typing = instant && a && $('app').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value; // likhte hue screen na badlo
+  instant = false;
+  if (!typing) draw();
+}
 async function send(url, body) { await api(url, body); editing = null; await load(); }
 
 // "2k", "10,000rs", "2 lakh" sab chalte hain
@@ -305,4 +313,7 @@ function personPage() {
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
-load().then(sync).then(() => fetchRecent()).catch((e) => { if (e.offline) offlineHome(); });
+// server jagne ka intezar kiye baghair phone ki copy foran dikhao (taaza data aate hi badal jayega)
+const copy = cachedMoney();
+if (copy) { state = { wallet: 0, ...copy }; instant = true; draw(); }
+load().then(sync).then(() => fetchRecent()).catch((e) => { instant = false; if (e.offline) offlineHome(); });
