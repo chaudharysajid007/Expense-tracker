@@ -43,6 +43,17 @@ module.exports = (app) => {
     }));
   });
 
+  // phone mein rakhne ke liye pichle kuch din ka poora text
+  app.get('/api/diary-recent', async (req, res) => {
+    const days = Math.min(120, Math.max(1, Number(req.query.days) || 60));
+    const from = new Date(Date.now() - days * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+    const rows = await (await notes()).find({ _id: { $gte: from } }).sort({ _id: -1 }).toArray();
+    res.json(rows.map((r) => {
+      const n = decrypt(r.data);
+      return { date: r._id, v: r.v, heading: n.heading, body: n.body, done: Boolean(n.done), locked: isLocked(r._id, n) };
+    }));
+  });
+
   app.get('/api/diary/:date', async (req, res) => {
     const row = await (await notes()).findOne({ _id: req.params.date });
     if (!row) return res.json({ v: 0, heading: '', body: '', locked: false });

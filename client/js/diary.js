@@ -73,6 +73,15 @@ async function diaryList() {
 async function openNote(date, query = '') {
   if (flush) await flush();
   flush = null;
+  // 2 din se purana note phone ki copy se foran, peeche se naya mangwao
+  const cached = date <= daysAgo(2) && !draftOf(date) && copyOf(date);
+  if (cached) {
+    api('/api/diary/' + date).then((n) => { if (n.v) remember(date, n); }).catch(() => {});
+    await readNote(date, { ...cached, locked: cached.locked ?? true, fromCopy: true }, query);
+    scrollTo(0, 0);
+    document.querySelector('mark')?.scrollIntoView({ block: 'center' });
+    return;
+  }
   let note;
   try {
     // pehle phone wala likha bhejo, code chahiye ho to editor poochega
@@ -82,7 +91,7 @@ async function openNote(date, query = '') {
   } catch (e) {
     if (!e.offline) throw e;
     const copy = draftOf(date) || copyOf(date);
-    note = copy ? { ...copy, locked: Boolean(copy.done) } : { v: 0, heading: '', body: '', locked: false };
+    note = copy ? { ...copy, locked: Boolean(copy.done) || (!draftOf(date) && date <= daysAgo(2)) } : { v: 0, heading: '', body: '', locked: false };
     if (!copy && date < today()) toast('Is din ka purana likha phone mein nahi. Naya likha neeche judega.');
   }
   if (note.locked || query) await readNote(date, note, query);
@@ -161,6 +170,7 @@ async function readNote(date, note, query) {
   find.oninput = show;
 
   const edit = button('✎ Edit', async () => {
+    if (note.fromCopy) { note = await api('/api/diary/' + date); if (note.v) remember(date, note); } // asli taaza note
     let pin = '';
     if (note.locked) {
       pin = (await askPin('Edit karne ke liye code')) || '';

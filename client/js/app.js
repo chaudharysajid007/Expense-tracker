@@ -74,7 +74,7 @@ function showLogin() {
     button('Kholo', async () => {
       await api('/api/login', { email: email.value, password: pass.value });
       await load();
-      sync();
+      sync().then(() => fetchRecent(true));
     }, 'main wide')));
   // 5. Enter se bhi login
   for (const field of [email, pass]) field.onkeydown = (e) => { if (e.key === 'Enter') document.querySelector('.login button.main').click(); };
@@ -182,11 +182,9 @@ function kharcha() {
     }, 'danger wide'),
     button('Sab phones se logout', async () => {
       if (!(await sheet('Har phone aur browser se logout ho jayega.', { ok: 'Logout', danger: true }))) return;
-      await api('/api/logout-all', {});
-      Object.keys(localStorage).forEach((k) => (k.startsWith('note-') || k === 'money') && localStorage.removeItem(k));
-      showLogin();
+      await logoutNow(true);
     }, 'danger wide'),
-    button('Logout', async () => { await api('/api/logout', {}); Object.keys(localStorage).forEach((k) => (k.startsWith('note-') || k === 'money') && localStorage.removeItem(k)); showLogin(); }, 'wide'),
+    button('Logout', () => logoutNow(false), 'wide'),
   ];
 }
 
@@ -307,4 +305,4 @@ function personPage() {
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
-load().then(sync).catch((e) => { if (e.offline) offlineHome(); });
+load().then(sync).then(() => fetchRecent()).catch((e) => { if (e.offline) offlineHome(); });

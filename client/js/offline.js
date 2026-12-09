@@ -5,11 +5,40 @@ const keep = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 const pending = () => Object.keys(localStorage).filter((k) => k.startsWith('draft-')).map((k) => k.slice(6))
   .filter((d) => draftOf(d)?.v !== undefined).sort().reverse();
 const text = (n) => n.heading + '\u0000' + n.body;
-// sirf aaj aur kal ki copy, taake net ke baghair aage likh sako
+// pichle 60 din ki copy phone mein, taake net ke baghair parho aur likho
+const KEEP_DAYS = 60;
+const daysAgo = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
 function remember(date, n) {
-  const recent = new Date(Date.now() - 2 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
-  for (const k of Object.keys(localStorage)) if (k.startsWith('note-') && k.slice(5) < recent) localStorage.removeItem(k);
-  if (date >= recent) keep('note-' + date, { heading: n.heading, body: n.body, v: n.v, done: n.done });
+  const from = daysAgo(KEEP_DAYS);
+  for (const k of Object.keys(localStorage)) if (k.startsWith('note-') && k.slice(5) < from) localStorage.removeItem(k);
+  if (date >= from) keep('note-' + date, { heading: n.heading, body: n.body, v: n.v, done: n.done, locked: n.locked });
+}
+
+// net ho to peeche se saari 60 din ki copy utaaro (server hi asli malik hai)
+let lastFetch = 0;
+async function fetchRecent(force) {
+  if (offline || !navigator.onLine || document.querySelector('.login')) return;
+  if (!force && Date.now() - lastFetch < 10 * 60000) return;
+  lastFetch = Date.now();
+  try {
+    const rows = await api('/api/diary-recent?days=' + KEEP_DAYS);
+    const from = daysAgo(KEEP_DAYS);
+    for (const k of Object.keys(localStorage)) if (k.startsWith('note-') && k.slice(5) < from) localStorage.removeItem(k);
+    for (const r of rows) {
+      if (draftOf(r.date)) continue; // phone ka likha, bhejna baqi
+      try { keep('note-' + r.date, { heading: r.heading, body: r.body, v: r.v, done: r.done, locked: r.locked }); } catch { break; }
+    }
+  } catch {}
+}
+
+// logout par phone se sab mitao (bhejna baqi ho to pehle poochho)
+const wipeLocal = () => Object.keys(localStorage).forEach((k) => (k.startsWith('note-') || k.startsWith('draft-') || k === 'money' || k === 'queue') && localStorage.removeItem(k));
+async function logoutNow(all) {
+  const unsent = pending().length + waitingMoney().length;
+  if (unsent && !(await sheet(unsent + ' cheez abhi database mein nahi gayi. Logout se woh hamesha ke liye mit jayegi.', { ok: 'Phir bhi logout', danger: true }))) return;
+  await api(all ? '/api/logout-all' : '/api/logout', {});
+  wipeLocal();
+  showLogin();
 }
 const copyOf = (date) => { try { return JSON.parse(localStorage.getItem('note-' + date)); } catch { return null; } };
 
@@ -57,7 +86,7 @@ async function sync() {
   if (sent) toast('Net aa gaya, ' + sent + ' note database mein save');
 }
 addEventListener('online', sync);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync().then(() => fetchRecent()); });
 setInterval(() => { if (offline || pending().length || waitingMoney().length) sync(); }, 15000);
 
 function pendingCard() {
@@ -73,7 +102,14 @@ function offlineHome() {
   $('app').replaceChildren(...[header('Diary', button('+ Aaj', () => openNote(today()), 'main')),
     card(h('div', { textContent: '📴 Net nahi hai. Likhte raho, net aate hi khud save hoga.' })),
     pendingCard(),
-    button('Dobara koshish karo', async () => { await sync(); await load(); }, 'wide')].filter(Boolean));
+    button('Dobara koshish karo', async () => { await sync(); await load(); }, 'wide'),
+    ...Object.keys(localStorage).filter((k) => k.startsWith('note-')).map((k) => k.slice(5)).sort().reverse().map((date) => {
+      const n = copyOf(date) || {};
+      return h('div', { className: 'card day', onclick: () => openNote(date) },
+        h('div', { className: 'date' }, h('b', { textContent: String(Number(date.slice(8))) }), utc(date, { month: 'short', year: '2-digit' })),
+        h('div', { className: 'text' }, h('div', { textContent: n.heading || String(n.body || '').slice(0, 90) }),
+          h('div', { className: 'mute', textContent: utc(date, { weekday: 'long' }) })));
+    })].filter(Boolean));
 }
 
 const waitingMoney = () => { try { return JSON.parse(localStorage.getItem('queue')) || []; } catch { return []; } };
