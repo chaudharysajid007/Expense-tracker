@@ -1,4 +1,5 @@
 const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const { parseExpense, CHANNELS } = require('./parser');
 const { load, save } = require('./store');
@@ -184,6 +185,12 @@ app.post('/api/pay/auto/undo', async (req, res) => {
   res.json({ ok: true });
 });
 
+// har deploy (server restart) pe naya build-id, taake browser purana service-worker/cache khud chor de
+const BUILD = String(Date.now());
+app.get('/sw.js', (req, res) => {
+  const sw = fs.readFileSync(path.join(__dirname, '..', 'client', 'sw.js'), 'utf8').replace('__BUILD__', BUILD);
+  res.set('Cache-Control', 'no-cache').type('application/javascript').send(sw);
+});
 app.use(express.static(path.join(__dirname, '..', 'client')));
 // database tak net na pahunche to 503, taake app samjhe "net nahi"
 const noNet = (e) => /^Mongo(?!Server)|MongoServerSelection/.test(e.name) || /ENOTFOUND|ETIMEOUT|EAI_AGAIN|ECONN|ENETUNREACH/.test(e.code);
