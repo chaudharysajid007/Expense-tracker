@@ -81,7 +81,10 @@ module.exports = (app) => {
       done: Boolean(done || (before && before.done)),
       created: before ? before.created || 0 : Date.now(),
     });
-    if (!old) await col.insertOne({ _id: date, v: 1, data });
+    if (!old) {
+      try { await col.insertOne({ _id: date, v: 1, data }); }
+      catch (e) { if (e.code === 11000) throw new Error('Yeh note kahin aur badla gaya hai, dobara kholein'); throw e; }
+    }
     else {
       const r = await col.updateOne({ _id: date, v }, { $set: { v: v + 1, data } });
       if (!r.matchedCount) throw new Error('Dobara koshish karein');
