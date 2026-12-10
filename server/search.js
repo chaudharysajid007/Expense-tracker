@@ -52,7 +52,9 @@ const idOf = (w) => {
   if (i === undefined) { i = list.length; list.push(w); vocab.set(w, i); }
   return i;
 };
-let cache = null, building = null;
+let cache = null, building = null, builtAt = 0;
+const REFRESH = 10 * 60000; // import.js/restore.js jaise alag se chalne wale script seedha DB mein likhte hain,
+// server ko khabar nahi hoti — is liye cache khud bhi itni dair mein taaza ho jata hai, restart ka intezar nahi
 const changed = new Map(); // cache banne ke dauran jo din save hue
 const entry = (date, n) => {
   const text = n.heading + '\n' + n.body;
@@ -71,12 +73,14 @@ function put(date, note) {
 }
 // saath-saath kitni bhi search aayein, cache ek hi dafa bane (warna RAM do guna)
 function diary() {
-  if (cache) return cache;
+  if (cache && Date.now() - builtAt < REFRESH) return cache;
   building ||= (async () => {
     const col = (await connect()).collection('diary');
     const rows = await col.find({ _id: { $lt: '9999-99-99' } }).sort({ _id: -1 }).limit(20000).toArray();
     const made = rows.map((r) => entry(r._id, decrypt(r.data, r._id)));
     cache = made;
+    builtAt = Date.now();
+    building = null;
     for (const [date, note] of changed) put(date, note);
     changed.clear();
     return cache;
