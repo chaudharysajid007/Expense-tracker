@@ -15,11 +15,13 @@ const { load, save, encrypt } = require('./store');
     missing++;
     if (flag === '--save') await col.insertOne({ _id: date, v: 1, data: encrypt(note) });
   }
-  const { v } = await load();
-  if (flag === '--save' && v === 0) await save(money, 0);
+  const { v, d } = await load();
+  // khali samjho jab kharcha/udhaar/salary kuch bhi na ho, sirf v===0 dekhna kaafi nahi (ek khali 'dictReady' record ban sakta hai)
+  const moneyEmpty = !d.pending.length && !d.archive.length && !d.salaries.length && !d.udhaar.length;
+  if (flag === '--save' && moneyEmpty) await save(money, v);
   console.log('File mein din:', diary.length);
   console.log('Database mein nahi:', missing, flag === '--save' ? '(daal diye)' : '');
   console.log('File mein udhaar entries:', money.udhaar.length, '| kharche baaqi:', money.pending.length);
-  console.log('Kharcha/udhaar:', v === 0 ? (flag === '--save' ? 'daal diya' : 'database khali hai') : 'database mein pehle se hai, nahi chheda');
+  console.log('Kharcha/udhaar:', moneyEmpty ? (flag === '--save' ? 'daal diya' : 'database khali hai') : 'database mein pehle se hai, nahi chheda');
   process.exit(0);
 })().catch((e) => { console.log('Error:', e.message); process.exit(1); });
