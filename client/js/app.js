@@ -28,7 +28,7 @@ async function api(url, body) {
   try { r = await fetch(url, options); } catch { r = null; }
   offline = !r || r.status === 503;
   if (offline) throw Object.assign(new Error('Net nahi hai'), { offline: true });
-  if (r.status === 401 && url !== '/api/login') showLogin();
+  if (r.status === 401 && url !== '/api/login') { wipeLocal(); showLogin(); }
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || 'Error');
   return j;
@@ -313,7 +313,29 @@ function personPage() {
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
-// server jagne ka intezar kiye baghair phone ki copy foran dikhao (taaza data aate hi badal jayega)
-const copy = cachedMoney();
-if (copy) { state = { wallet: 0, ...copy }; instant = true; draw(); }
-load().then(sync).then(() => fetchRecent()).catch((e) => { instant = false; if (e.offline) offlineHome(); });
+
+let locked = false;
+function boot() {
+  // server jagne ka intezar kiye baghair phone ki copy foran dikhao (taaza data aate hi badal jayega)
+  const copy = cachedMoney();
+  if (copy) { state = { wallet: 0, ...copy }; instant = true; draw(); }
+  load().then(sync).then(() => fetchRecent()).catch((e) => { instant = false; if (e.offline) offlineHome(); });
+}
+// fingerprint lagi ho to app khulte/wapas aate waqt pehle wahi maango, net ho ya na ho
+function lockScreen() {
+  $('tabs').hidden = true;
+  $('app').replaceChildren(h('div', { className: 'login' }, h('div', { className: 'logo', textContent: '🔒' }),
+    h('h1', { textContent: 'Meri diary' }), h('p', { className: 'mute', textContent: 'Fingerprint laga kar kholein' }),
+    button('👆 Fingerprint', async () => { await fpUnlock(); locked = false; boot(); }, 'main wide'),
+    navigator.onLine && button('Code likhein', async () => {
+      const pin = await askPin('Kholne ke liye code');
+      if (!pin) return;
+      await api('/api/unlock', { pin });
+      locked = false; boot();
+    }, 'wide')));
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (fpStored()) locked = true; return; }
+  if (locked) lockScreen();
+});
+if (fpStored()) { locked = true; lockScreen(); } else { boot(); }

@@ -5,7 +5,26 @@ function backupPage() {
     card(h('b', { textContent: 'Mahine ki PDF (parhne ke liye)' }), month, button('PDF banao', () => printMonth(month.value), 'main')),
     card(h('b', { textContent: 'Poora data file (wapas laane ke liye)' }),
       h('p', { className: 'mute', textContent: 'Saari diary, kharcha, udhaar. Is file mein sab kuch saaf likha hota hai, kisi ko na dein.' }),
-      button('Data file download', downloadAll, 'main')));
+      button('Data file download', downloadAll, 'main')),
+    card(h('b', { textContent: 'App khulte waqt fingerprint' }),
+      h('p', { className: 'mute', textContent: fpStored()
+        ? 'Lagi hui hai. Har dafa app khulte ya wapas aate waqt yeh maangi jayegi, net ho ya na ho.'
+        : 'Lagao to har dafa app khulte waqt fingerprint maangi jayegi, net ho ya na ho.' }),
+      fpStored()
+        ? button('Fingerprint hatao', async () => {
+            const pin = await askPin('Hatane ke liye asli code', true);
+            if (!pin) return;
+            await fpRemove(pin);
+            backupPage();
+          }, 'danger')
+        : button('Fingerprint lagao', async () => {
+            if (!fpSupported()) throw new Error('Yeh phone ya browser fingerprint support nahi karta');
+            const pin = await askPin('Lagane ke liye asli code');
+            if (!pin) return;
+            await fpRegister(pin);
+            toast('Fingerprint lag gayi');
+            backupPage();
+          }, 'main')));
 }
 
 async function downloadAll() {

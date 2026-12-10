@@ -18,6 +18,7 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '1mb' }));
 require('./auth')(app);
 require('./diary')(app);
+require('./fp')(app);
 require('./search')(app);
 require('./backup')(app);
 require('./storage')(app);
