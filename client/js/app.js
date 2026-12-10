@@ -42,7 +42,14 @@ async function load() {
   instant = false;
   if (!typing) draw();
 }
-async function send(url, body) { await api(url, body); editing = null; await load(); }
+async function send(url, body) {
+  try { await api(url, body); editing = null; await load(); }
+  catch (e) {
+    // kisi aur jaga se pehle hi badal chuka: purana form band karo, taaza dikhao, user dobara try kare
+    if (/badal chuka/.test(e.message)) { editing = null; await load(); }
+    throw e;
+  }
+}
 
 // "2k", "10,000rs", "2 lakh" sab chalte hain
 function amountOf(text) {
