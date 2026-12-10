@@ -1,7 +1,8 @@
-function backupPage() {
+function backupPage(fromPop) {
+  if (!fromPop) pushNav({ screen: 'backup' });
   document.title = 'Meri diary';
   const month = input('', today().slice(0, 7), 'month');
-  $('app').replaceChildren(button('← Wapas', draw),
+  $('app').replaceChildren(button('← Wapas', () => history.back()),
     card(h('b', { textContent: 'Mahine ki PDF (parhne ke liye)' }), month, button('PDF banao', () => printMonth(month.value), 'main')),
     card(h('b', { textContent: 'Poora data file (wapas laane ke liye)' }),
       h('p', { className: 'mute', textContent: 'Saari diary, kharcha, udhaar. Is file mein sab kuch saaf likha hota hai, kisi ko na dein.' }),
@@ -35,7 +36,7 @@ async function downloadAll() {
   toast(data.diary.length + ' din ki file Downloads mein gayi');
 }
 
-async function printMonth(month) {
+async function printMonth(month, fromPop) {
   if (!month) throw new Error('Mahina chunein');
   const { diary, money: m } = await api('/api/backup?month=' + month);
   const inMonth = (e) => e.date.startsWith(month);
@@ -48,12 +49,13 @@ async function printMonth(month) {
   const kharche = Object.values(spent).sort((a, b) => a.date.localeCompare(b.date));
   const udhaar = m.udhaar.filter(inMonth).sort((a, b) => a.date.localeCompare(b.date));
   if (!diary.length && !kharche.length && !udhaar.length) throw new Error('Is mahine mein kuch nahi');
+  if (!fromPop) pushNav({ screen: 'print', month });
 
   const line = (text) => h('div', { textContent: text });
   const name = utc(month + '-01', { month: 'long', year: 'numeric' });
   document.title = 'Diary ' + name;
   $('app').replaceChildren(
-    h('div', { className: 'buttons noprint' }, button('← Wapas', backupPage), button('Save as PDF', () => print(), 'main')),
+    h('div', { className: 'buttons noprint' }, button('← Wapas', () => history.back()), button('Save as PDF', () => print(), 'main')),
     h('h1', { textContent: name }),
     ...diary.map((n) => h('section', null, h('h3', { textContent: title(n.date) + ' ' + weekday(n.date) }),
       h('b', { className: 'pre', textContent: n.heading }), h('div', { className: 'pre', textContent: n.body }))),

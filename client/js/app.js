@@ -92,7 +92,8 @@ function drawTabs() {
   $('tabs').hidden = false;
   $('tabs').replaceChildren(...['diary', 'kharcha', 'udhaar', 'search'].map((t) =>
     h('button', { innerHTML: '<svg viewBox="0 0 24 24">' + ICONS[t] + '</svg>' + t[0].toUpperCase() + t.slice(1), className: tab === t ? 'on' : '',
-      onclick: () => { fromSearch = false; tab = t; person = null; editing = null; salary = 0; picked = []; draw(); } })));
+      onclick: () => { fromSearch = false; tab = t; person = null; editing = null; salary = 0; picked = [];
+        history.replaceState({ tab, person, editing, fromSearch }, ''); draw(); } })));
 }
 
 function draw() {
@@ -100,7 +101,7 @@ function draw() {
   if (tab === 'diary') return diaryList().catch((e) => (e.offline ? offlineHome() : toast(e.message, true)));
   if (tab === 'search') return searchPage();
   const page = tab === 'kharcha' ? kharcha() : person ? personPage() : people();
-  if (fromSearch) page.unshift(button('← Search', () => { fromSearch = false; tab = 'search'; person = null; editing = null; draw(); }, 'wide'));
+  if (fromSearch) page.unshift(button('← Search', () => history.back(), 'wide'));
   $('app').replaceChildren(...page.filter(Boolean));
 }
 
@@ -121,7 +122,7 @@ function expenseForm(e) {
       draw();
     }, 'main'),
     e.id && button('Delete', async () => { if (await sheet('Yeh kharcha delete karein?', { ok: 'Delete', danger: true })) await send('/api/expenses/delete', { id: e.id, pin: e.pin }); }, 'danger'),
-    button('Cancel', () => { editing = null; draw(); })));
+    button('Cancel', () => history.back())));
 }
 
 // Keep wala andaaz: "34,500rs suits baji ky mb"
@@ -160,6 +161,7 @@ function kharcha() {
     if (!pin) return;
     try { await api('/api/unlock', { pin }); } catch (err) { return toast(err.message, true); }
     editing = { ...e, pin };
+    pushNav();
     draw();
     scrollTo(0, 0);
   } })));
@@ -210,12 +212,12 @@ function people() {
   return [
     header('Udhaar', eye()),
     h('div', { className: 'pair' }, box('Lene hain', sumOf(totals.filter((n) => n > 0)), 'g'), box('Dene hain', sumOf(totals.filter((n) => n < 0)), 'r')),
-    names.map((name, i) => h('div', { className: 'card day', onclick: () => { person = name; draw(); } },
+    names.map((name, i) => h('div', { className: 'card day', onclick: () => { person = name; pushNav(); draw(); } },
       h('div', { className: 'av', textContent: name[0] }),
       h('div', { className: 'text' }, h('b', { className: 'name', textContent: name }),
         h('div', { className: 'mute', textContent: totals[i] > 0 ? 'Ny deny hai' : totals[i] < 0 ? 'Ky mery paas' : 'Hisaab clear' })),
       totals[i] && amt(money(Math.abs(totals[i])), totals[i] > 0 ? 'g' : 'r'))),
-    card(fresh, button('Naya banda', () => { person = fresh.value.trim().toLowerCase(); if (person) draw(); }, 'main wide')),
+    card(fresh, button('Naya banda', () => { person = fresh.value.trim().toLowerCase(); if (person) { pushNav(); draw(); } }, 'main wide')),
   ].flat();
 }
 
@@ -270,7 +272,7 @@ function personPage() {
   const log = state.udhaar.filter((u) => u.person === person).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   return [
     header('Udhaar', eye()),
-    button('← Sab log', () => { person = null; editing = null; draw(); }, 'wide'),
+    button('← Sab log', () => history.back(), 'wide'),
     card(h('h2', { className: 'name', textContent: person }), h('div', { className: 'total' }, amt(status(total), total > 0 ? 'g' : total < 0 ? 'r' : ''))),
     waitingCard(waitingOf('/api/udhaar').filter((u) => u.person === person)),
     log.length && card(log.map((u) => h('div', { className: 'row', onclick: async () => {
@@ -278,6 +280,7 @@ function personPage() {
       if (!pin) return;
       try { await api('/api/unlock', { pin }); } catch (err) { return toast(err.message, true); }
       editing = { ...u, pin };
+      pushNav();
       draw();
     } },
       h('div', null, h('div', { className: 'amt', textContent: u.note || (u.sign > 0 ? 'Udhaar' : 'Waapis') }), h('div', { className: 'mute', textContent: shortDate(u.date) })),
@@ -286,7 +289,7 @@ function personPage() {
       button('− Udhaar', save(1), 'r'), button('+ Waapis', save(-1), 'g'), button('Sirf note', save(0))),
       e.id && h('div', { className: 'buttons' },
         button('Delete', async () => { const pin = await askPin('Yeh entry delete karne ke liye code', true); if (pin) await send('/api/udhaar/delete', { id: e.id, pin }); }, 'danger'),
-        button('Cancel', () => { editing = null; draw(); }))),
+        button('Cancel', () => history.back()))),
     card(newTotal, button('Set', async () => {
       const text = newTotal.value.trim();
       const target = amountOf(text.replace(/^-/, '')) * (text.startsWith('-') ? -1 : 1);
@@ -315,6 +318,18 @@ function personPage() {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 
 let locked = false;
+// phone ka back button: step-by-step wapas, foran app band na ho
+function pushNav(extra) { history.pushState({ tab, person, editing, fromSearch, ...extra }, ''); }
+addEventListener('popstate', (e) => {
+  if (locked) return; // pehle fingerprint se khulo, phir purani jagah
+  const s = e.state || {};
+  tab = s.tab || 'kharcha'; person = s.person ?? null; editing = s.editing ?? null; fromSearch = Boolean(s.fromSearch);
+  if (s.screen === 'note') return openNote(s.date, s.query || '', true);
+  if (s.screen === 'backup') return backupPage(true);
+  if (s.screen === 'print') return printMonth(s.month, true);
+  draw();
+});
+history.replaceState({ tab, person: null, editing: null, fromSearch: false }, '');
 function boot() {
   // server jagne ka intezar kiye baghair phone ki copy foran dikhao (taaza data aate hi badal jayega)
   const copy = cachedMoney();

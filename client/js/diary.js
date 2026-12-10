@@ -59,7 +59,7 @@ async function diaryList() {
   const waiting = pendingCard();
   $('app').replaceChildren(header('Diary', button('+ Aaj', () => openNote(today()), 'main')), streak, storageLine(), h('p'), ...(waiting ? [waiting] : []), memory, list, more,
     card(h('div', { className: 'mute', textContent: 'Kisi aur tareekh ka note' }), pick,
-      h('div', { className: 'buttons' }, button('Kholo', () => pick.value && openNote(pick.value)), button('Backup', backupPage))));
+      h('div', { className: 'buttons' }, button('Kholo', () => pick.value && openNote(pick.value)), button('Backup', () => backupPage()))));
   await next();
   // pichle saal ka yehi din
   const old = (Number(today().slice(0, 4)) - 1) + today().slice(4);
@@ -70,7 +70,8 @@ async function diaryList() {
   if (days > 1) streak.textContent = '🔥 ' + days + ' din se roz likh rahe ho';
 }
 
-async function openNote(date, query = '') {
+async function openNote(date, query = '', fromPop = false) {
+  if (!fromPop) pushNav({ screen: 'note', date, query });
   if (flush) await flush();
   flush = null;
   // 2 din se purana note phone ki copy se foran, peeche se naya mangwao
@@ -182,7 +183,7 @@ async function readNote(date, note, query) {
   });
 
   $('app').replaceChildren(
-    h('div', { className: 'readbar' }, h('div', { className: 'buttons' }, button('← Wapas', () => (offline ? offlineHome() : draw())), edit),
+    h('div', { className: 'readbar' }, h('div', { className: 'buttons' }, button('← Wapas', () => history.back()), edit),
       h('div', { className: 'findbar' }, find, button('▲', () => go(-1)), button('▼', () => go(1)), count)),
     card(h('div', { textContent: title(date) + (note.locked ? ' 🔒' : '') }), h('div', { className: 'mute', textContent: weekday(date) }),
       copyRow('Heading', () => note.heading), heading, h('hr'), copyRow('Diary', () => note.body), body));
@@ -341,7 +342,7 @@ function editNote(date, note, pin = '', query = '', start = 0) {
 
   $('app').replaceChildren(
     h('div', { className: 'readbar' }, h('div', { className: 'buttons' },
-      button('← Wapas', async () => { await save(); if (!dirty || offline) { flush = null; if (offline) offlineHome(); else draw(); } }),
+      button('← Wapas', async () => { await save(); if (!dirty || offline) { flush = null; history.back(); } }),
       button('Done ✓', async () => {
         if (!(heading.value + body.value).trim()) throw new Error('Note khali hai');
         if (!(await sheet('Din mukammal? Note lock ho jayega.', { ok: 'Done' }))) return;
