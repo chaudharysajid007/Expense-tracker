@@ -42,6 +42,8 @@
 
 ### 📱 Everywhere
 - 📴 Write offline; entries sync when the internet returns
+- ⚡ Opens instantly — cached shell + last known data show before the network responds
+- 👆 Optional fingerprint lock — every time you open the app, online or offline
 - 🏠 Add to home screen like a native app
 - 🌙 Dark theme, with amounts hidden until you tap the eye
 - 📊 Database storage meter
@@ -57,6 +59,8 @@
 | Password | Hashed with **scrypt** |
 | Session | HttpOnly, SameSite cookie, 30 days |
 | Brute force | Rate-limited login and PIN |
+| App lock | Optional fingerprint (WebAuthn), verified fully on-device — works offline |
+| Remote logout | Logging out of all devices wipes the local cache as soon as the phone reconnects |
 | Secrets | Environment variables only, never in the repo |
 
 > ⚠️ Offline drafts on the device and downloaded backup files are **not** encrypted.
