@@ -181,10 +181,16 @@ const waitingCard = (list) => list.length > 0 && card(h('div', { className: 'mut
     } }))));
 
 // net ke baghair kharcha likha line se
+const READLINE_MONTHS = '(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)';
 function readLine(line) {
   const all = [...line.matchAll(/\d[\d,]*(\.\d+)?\s*((k|hazar|hazaar|lac|lakh)(?![a-z]))?\s*(rs(?![a-z]))?/gi)];
+  const next = (x) => line.slice(x.index + x[0].length);
+  const isPhoneLike = (x) => !x[1] && x[0].match(/^\d[\d,]*/)[0].replace(/,/g, '').length >= 10; // 10+ digit number = phone, amount nahi
   const m = all.find((x) => x[2] || x[4])
-    || all.find((x) => !/^\s*(kg|kilo|gram|g|ltr|litre|liter|x|pcs|piece|dozen|darjan|din|km|cm|ml|ft|inch|packet|pack|bori|bag|bottle|metre|meter)\b/i.test(line.slice(x.index + x[0].length))) || all[0];
+    || all.find((x) => !isPhoneLike(x)
+      && !/^\s*(kg|kilo|gram|g|ltr|litre|liter|x|pcs|piece|dozen|darjan|din|km|cm|ml|ft|inch|packet|pack|bori|bag|bottle|metre|meter)s?\b/i.test(next(x))
+      && !new RegExp('^\\s*' + READLINE_MONTHS + '\\b', 'i').test(next(x)))
+    || all[0];
   if (!m) throw new Error('Rakam nahi mili');
   const words = line.replace(m[0], ' ').split(/\s+/).filter(Boolean);
   const at = words.findIndex((w) => /^(mb|meezan|ep|easypaisa|jc|jazzcash|hbl|askari)$/i.test(w));
