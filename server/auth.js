@@ -16,7 +16,7 @@ const cookie = (req, value, age) => `sid=${value}; Path=/; HttpOnly; SameSite=St
 
 module.exports = (app) => {
   app.post('/api/login', async (req, res) => {
-    const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
+    const ip = req.ip; // Koyeb ke peeche: trust proxy=1, is liye spoof kiya X-Forwarded-For nahi chalta
     if (Date.now() - hour > 3600000) { hour = Date.now(); total = 0; tries.clear(); }
     const t0 = tries.get(ip) || { n: 0, until: 0 };
     if (Date.now() < t0.until || ++total > 100) return res.status(429).json({ error: 'Thori der baad koshish karein' });

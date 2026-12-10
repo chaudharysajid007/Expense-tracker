@@ -10,6 +10,7 @@ const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !Number.isNaN(Da
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1); // Koyeb ke peeche ek hi load balancer hai
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
   if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
