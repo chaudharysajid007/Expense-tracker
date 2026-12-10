@@ -75,7 +75,7 @@ function diary() {
   building ||= (async () => {
     const col = (await connect()).collection('diary');
     const rows = await col.find({ _id: { $lt: '9999-99-99' } }).sort({ _id: -1 }).limit(20000).toArray();
-    const made = rows.map((r) => entry(r._id, decrypt(r.data)));
+    const made = rows.map((r) => entry(r._id, decrypt(r.data, r._id)));
     cache = made;
     for (const [date, note] of changed) put(date, note);
     changed.clear();

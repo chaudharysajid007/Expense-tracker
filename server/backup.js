@@ -8,6 +8,6 @@ module.exports = (app) => {
     const range = month ? { $gte: month, $lt: month + '-99' } : { $gte: '0', $lt: '9999-99-99' };
     const rows = await (await connect()).collection('diary').find({ _id: range }).sort({ _id: 1 }).toArray();
     const { d } = await load();
-    res.json({ diary: rows.map((r) => ({ date: r._id, ...decrypt(r.data) })), money: d });
+    res.json({ diary: rows.map((r) => ({ date: r._id, ...decrypt(r.data, r._id) })), money: d });
   });
 };
