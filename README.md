@@ -58,7 +58,7 @@
 | Data at rest | Diary and money records encrypted with **AES-256-GCM** |
 | Password | Hashed with **scrypt** |
 | Session | HttpOnly, SameSite cookie, 30 days |
-| Brute force | Rate-limited login and PIN |
+| 🛡️ Brute force | Rate-limited login and PIN — per real client IP, resistant to IP spoofing |
 | App lock | Optional fingerprint (WebAuthn), verified fully on-device — works offline |
 | Remote logout | Logging out of all devices wipes the local cache as soon as the phone reconnects |
 | Secrets | Environment variables only, never in the repo |
