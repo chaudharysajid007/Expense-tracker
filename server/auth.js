@@ -4,6 +4,7 @@ const connect = require('./db');
 
 const scrypt = promisify(crypto.scrypt);
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const DUMMY_SALT = crypto.randomBytes(16).toString('hex'); // email na mile tab bhi scrypt chale, taake waqt se pata na chale email hai ya nahi
 const DAYS = 30;
 let dbp, total = 0, hour = 0;
 const tries = new Map(); // ip -> ghalat koshishein
@@ -24,7 +25,8 @@ module.exports = (app) => {
     const { email = '', password = '' } = req.body || {};
     const db = await getDb();
     const user = await db.collection('users').findOne({ _id: String(email).trim().toLowerCase() });
-    const ok = user && crypto.timingSafeEqual(await scrypt(String(password), user.salt, 64), Buffer.from(user.hash, 'hex'));
+    const hash = await scrypt(String(password), user ? user.salt : DUMMY_SALT, 64); // email ghalat ho tab bhi itna hi waqt lage
+    const ok = Boolean(user) && crypto.timingSafeEqual(hash, Buffer.from(user.hash, 'hex'));
     if (!ok) return res.status(401).json({ error: 'Email ya password ghalat' });
     tries.delete(ip); total = 0;
     const t = crypto.randomBytes(32).toString('hex');
