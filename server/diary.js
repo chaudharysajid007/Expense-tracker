@@ -38,7 +38,7 @@ module.exports = (app) => {
     const before = isDate(req.query.before) ? req.query.before : '9999-99-99';
     const rows = await (await notes()).find({ _id: { $lt: before } }).sort({ _id: -1 }).limit(30).toArray();
     res.json(rows.map((r) => {
-      const n = decrypt(r.data);
+      const n = decrypt(r.data, r._id);
       return { date: r._id, locked: isLocked(r._id, n), preview: n.heading || n.body.slice(0, 90) };
     }));
   });
@@ -49,7 +49,7 @@ module.exports = (app) => {
     const from = new Date(Date.now() - days * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
     const rows = await (await notes()).find({ _id: { $gte: from } }).sort({ _id: -1 }).toArray();
     res.json(rows.map((r) => {
-      const n = decrypt(r.data);
+      const n = decrypt(r.data, r._id);
       return { date: r._id, v: r.v, heading: n.heading, body: n.body, done: Boolean(n.done), locked: isLocked(r._id, n) };
     }));
   });
@@ -57,7 +57,7 @@ module.exports = (app) => {
   app.get('/api/diary/:date', async (req, res) => {
     const row = await (await notes()).findOne({ _id: req.params.date });
     if (!row) return res.json({ v: 0, heading: '', body: '', locked: false });
-    const n = decrypt(row.data);
+    const n = decrypt(row.data, row._id);
     res.json({ v: row.v, ...n, locked: isLocked(row._id, n) });
   });
 
@@ -74,13 +74,13 @@ module.exports = (app) => {
     const col = await notes();
     const old = await col.findOne({ _id: date });
     if ((old ? old.v : 0) !== v) throw new Error('Yeh note kahin aur badla gaya hai, dobara kholein');
-    const before = old ? decrypt(old.data) : null;
+    const before = old ? decrypt(old.data, date) : null;
     if (before && isLocked(date, before)) checkPin(pin);
     const data = encrypt({
       heading: String(heading), body: String(body),
       done: Boolean(done || (before && before.done)),
       created: before ? before.created || 0 : Date.now(),
-    });
+    }, date);
     if (!old) {
       try { await col.insertOne({ _id: date, v: 1, data }); }
       catch (e) { if (e.code === 11000) throw new Error('Yeh note kahin aur badla gaya hai, dobara kholein'); throw e; }

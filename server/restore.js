@@ -13,7 +13,7 @@ const { load, save, encrypt } = require('./store');
   for (const { date, ...note } of diary) {
     if (await col.findOne({ _id: date })) continue;
     missing++;
-    if (flag === '--save') await col.insertOne({ _id: date, v: 1, data: encrypt(note) });
+    if (flag === '--save') await col.insertOne({ _id: date, v: 1, data: encrypt(note, date) });
   }
   const { v, d } = await load();
   // khali samjho jab kharcha/udhaar/salary kuch bhi na ho, sirf v===0 dekhna kaafi nahi (ek khali 'dictReady' record ban sakta hai)

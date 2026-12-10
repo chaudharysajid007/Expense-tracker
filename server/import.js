@@ -70,7 +70,7 @@ async function main() {
   let saved = 0, skipped = 0;
   for (const [date, n] of byDate) {
     if (await col.findOne({ _id: date })) { skipped++; continue; } // app wala note mehfooz
-    await col.insertOne({ _id: date, v: 1, data: encrypt({ heading: n.heading, body: n.body }) });
+    await col.insertOne({ _id: date, v: 1, data: encrypt({ heading: n.heading, body: n.body }, date) });
     if (++saved % 50 === 0) console.log(saved, 'ho gaye...');
   }
   console.log('\nSave:', saved, '| Pehle se mojood, chhore: ' + skipped);

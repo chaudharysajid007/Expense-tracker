@@ -6,17 +6,25 @@ const key = () => {
   if (k.length !== 32) throw new Error('.env mein DATA_KEY nahi ya ghalat hai');
   return k;
 };
-function encrypt(obj) {
+// aad diya ho (jaise note ki date) to woh ciphertext ke sath "bind" ho jata hai —
+// koi ek din ka encrypted data uthaa kar doosre din ki jagah na rakh sake
+function encrypt(obj, aad) {
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', key(), iv);
+  if (aad != null) c.setAAD(Buffer.from(String(aad)));
   const body = Buffer.concat([c.update(JSON.stringify(obj), 'utf8'), c.final()]);
   return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64');
 }
-function decrypt(text) {
+function decrypt(text, aad) {
   const b = Buffer.from(text, 'base64');
-  const d = crypto.createDecipheriv('aes-256-gcm', key(), b.subarray(0, 12));
-  d.setAuthTag(b.subarray(12, 28));
-  return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'));
+  const once = (useAad) => {
+    const d = crypto.createDecipheriv('aes-256-gcm', key(), b.subarray(0, 12));
+    if (useAad && aad != null) d.setAAD(Buffer.from(String(aad)));
+    d.setAuthTag(b.subarray(12, 28));
+    return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'));
+  };
+  try { return once(true); }
+  catch (e) { if (aad == null) throw e; return once(false); } // purana note jo AAD ke baghair bana tha
 }
 
 async function load() {
