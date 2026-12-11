@@ -63,11 +63,8 @@ const ICONS = {
   udhaar: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"/>',
   search: '<circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6"/>',
 };
-// rakam chhupi rehti hai, aankh dabane par khulti hai
 const header = (text, ...right) => h('div', { className: 'head-row' }, h('h1', { textContent: text }), ...right);
-const eye = () => h('button', { className: 'eye', onclick: () => document.body.classList.toggle('private') });
 const amt = (text, className = '') => h('b', { className: 'amt ' + className, textContent: text });
-document.addEventListener('visibilitychange', () => { if (document.hidden) document.body.classList.add('private'); });
 
 // password dekhne wali aankh
 function passBox(pass) {
@@ -81,7 +78,6 @@ function passBox(pass) {
 function showLogin() {
   if (document.querySelector('.login')) return; // likha hua na mite
   $('tabs').hidden = true;
-  document.body.classList.add('private');
   const email = input('Email', '', 'email');
   const pass = input('Password', '', 'password');
   $('app').replaceChildren(h('div', { className: 'login' }, h('div', { className: 'logo', textContent: '🔐' }),
@@ -176,7 +172,7 @@ function kharcha() {
   const box = (kind, label, n, color) => h('div', { className: 'card ' + kind },
     h('div', { className: 'mute', textContent: label }), h('div', { className: 'total' }, amt(money(n), color)));
   return [
-    header('Kharcha', eye()),
+    header('Kharcha'),
     box('in', 'Jama salary', state.wallet, 'g'),
     box('out', 'Kharcha baaqi', total, 'r'),
     waitingCard(waitingOf('/api/expenses')),
@@ -217,7 +213,7 @@ function people() {
   const sumOf = (list) => money(Math.abs(list.reduce((t, n) => t + n, 0)));
   const box = (label, value, color) => card(h('div', { className: 'mute', textContent: label }), amt(value, color));
   return [
-    header('Udhaar', eye()),
+    header('Udhaar'),
     h('div', { className: 'pair' }, box('Lene hain', sumOf(totals.filter((n) => n > 0)), 'g'), box('Dene hain', sumOf(totals.filter((n) => n < 0)), 'r')),
     names.map((name, i) => h('div', { className: 'card day', onclick: () => { person = name; pushNav(); draw(); } },
       h('div', { className: 'av', textContent: name[0] }),
@@ -278,7 +274,7 @@ function personPage() {
   const newTotal = input('Naya total (jaise 5000 ya -400)');
   const log = state.udhaar.filter((u) => u.person === person).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   return [
-    header('Udhaar', eye()),
+    header('Udhaar'),
     button('← Sab log', () => history.back(), 'wide'),
     card(h('h2', { className: 'name', textContent: person }), h('div', { className: 'total' }, amt(status(total), total > 0 ? 'g' : total < 0 ? 'r' : ''))),
     waitingCard(waitingOf('/api/udhaar').filter((u) => u.person === person)),

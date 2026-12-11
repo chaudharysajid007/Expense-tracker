@@ -67,9 +67,6 @@ input, button { border-radius: 14px; }
 button.main { font-weight: 700; }
 .g { color: var(--green); }
 .r { color: var(--red); }
-.private .amt { -webkit-text-security: disc; }
-.eye::after { content: '👁'; }
-.private .eye::after { content: '🙈'; }
 .head-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .head-row h1 { margin: 0; font-size: 26px; }
 .card.in { background: #13261f; border-color: #1f4a39; }
