@@ -111,7 +111,7 @@ function draw() {
 /* ---------- Kharcha ---------- */
 function expenseForm(e) {
   const amount = numInput('Rakam', e.amount);
-  const channel = input('Bank (mb, ep, jc...) ya khali', e.channel);
+  const channel = input('Bank ka naam, ya khali', e.channel);
   const reason = input('Wajah', e.reason);
   const date = input('', e.id ? e.date : today(), 'date');
   return card(amount, channel, reason, date, h('div', { className: 'buttons' },
@@ -119,7 +119,6 @@ function expenseForm(e) {
       const body = { id: e.id, pin: e.pin, amount: amountOf(amount.value), channel: channel.value.trim(), reason: reason.value, date: date.value };
       if (e.id) return send('/api/expenses', body); // purani line badalne ko net chahiye
       if (!body.amount) throw new Error('Rakam theek nahi');
-      if (!/^(|mb|meezan|ep|easypaisa|jc|jazzcash|hbl|askari)$/i.test(body.channel)) throw new Error('Bank: mb, ep, jc, hbl, askari ya khali');
       editing = null;
       addMoney('/api/expenses', body);
       draw();
@@ -130,7 +129,7 @@ function expenseForm(e) {
 
 // Keep wala andaaz: "34,500rs suits baji ky mb"
 const BANKS = { Meezan: 'mb', Easypaisa: 'ep', JazzCash: 'jc', HBL: 'hbl', Askari: 'askari' };
-const kharchaLine = (e) => [(e.amount >= 10000 ? e.amount.toLocaleString('en-US') : e.amount) + 'rs', e.reason, BANKS[e.channel]].filter(Boolean).join(' ');
+const kharchaLine = (e) => [(e.amount >= 10000 ? e.amount.toLocaleString('en-US') : e.amount) + 'rs', e.reason, BANKS[e.channel] || e.channel].filter(Boolean).join(' ');
 
 async function autoCut() {
   let wallet = state.wallet;
@@ -149,12 +148,8 @@ async function autoCut() {
 function kharcha() {
   const total = [...state.pending, ...waitingOf('/api/expenses')].reduce((t, e) => t + e.amount, 0);
   const amountNew = numInput('Rakam'), reasonNew = input('Wajah');
-  let bankNew = '';
-  const chips = h('div', { className: 'chips' }, ['mb', 'ep', 'jc', 'hbl', 'askari'].map((bank) =>
-    h('button', { type: 'button', textContent: bank, onclick: (ev) => {
-      bankNew = bankNew === bank ? '' : bank; // dobara tap = hata do
-      chips.querySelectorAll('button').forEach((c) => c.classList.toggle('on', c === ev.target && bankNew !== ''));
-    } })));
+  const bankNew = input('Bank ka naam (khali bhi theek)');
+  const chips = h('div', { className: 'chips' }, h('button', { type: 'button', textContent: 'mb', onclick: () => { bankNew.value = bankNew.value.trim().toLowerCase() === 'mb' ? '' : 'mb'; } }));
   const rows = state.pending.map((e, i) => h('div', { className: 'row', onclick: async () => {
     if (!state.wallet) return toast('Jama salary 0 hai. Pehle salary daalein.', true);
     const cut = Math.min(state.wallet, e.amount);
@@ -162,7 +157,7 @@ function kharcha() {
     try { await send('/api/pay', { id: e.id, v: state.v }); } catch (err) { toast(err.message, true); }
   } },
   h('span', { className: 'num', textContent: String(i + 1) }),
-  h('div', { className: 'text' }, [e.reason, BANKS[e.channel]].filter(Boolean).join(' · ') || 'Kharcha'),
+  h('div', { className: 'text' }, [e.reason, BANKS[e.channel] || e.channel].filter(Boolean).join(' · ') || 'Kharcha'),
   amt('− ' + e.amount.toLocaleString('en-US'), 'r'),
   h('button', { textContent: '✎', onclick: async (ev) => {
     ev.stopPropagation();
@@ -182,10 +177,10 @@ function kharcha() {
     box('in', 'Jama salary', state.wallet, 'g'),
     box('out', 'Kharcha baaqi', total, 'r'),
     waitingCard(waitingOf('/api/expenses')),
-    editing ? expenseForm(editing) : card(amountNew, chips, reasonNew, button('Add', () => {
+    editing ? expenseForm(editing) : card(amountNew, bankNew, chips, reasonNew, button('Add', () => {
       const amount = amountOf(amountNew.value);
       if (!amount) throw new Error('Rakam likhein');
-      addMoney('/api/expenses', { amount, channel: bankNew, reason: reasonNew.value.trim(), date: today(), expand: true });
+      addMoney('/api/expenses', { amount, channel: bankNew.value.trim(), reason: reasonNew.value.trim(), date: today(), expand: true });
       draw();
     }, 'main wide')),
     h('div', { className: 'buttons' }, button('Salary jama', async () => {
