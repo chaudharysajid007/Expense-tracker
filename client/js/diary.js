@@ -130,6 +130,8 @@ function placeBar() {
   const bar = document.querySelector('.kbar');
   const view = window.visualViewport;
   if (bar && view) bar.style.bottom = Math.max(0, innerHeight - view.height - view.offsetTop) + 'px';
+  const top = document.querySelector('.readbar');
+  document.documentElement.style.scrollPaddingTop = top ? top.offsetHeight + 8 + 'px' : '';
 }
 window.visualViewport?.addEventListener('resize', placeBar);
 window.visualViewport?.addEventListener('scroll', placeBar);
