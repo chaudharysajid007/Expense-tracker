@@ -142,7 +142,8 @@ function revealCaret(el) {
   mirror.remove();
   const view = window.visualViewport, bar = document.querySelector('.readbar'), kbar = document.querySelector('.kbar');
   const top = (bar ? bar.getBoundingClientRect().bottom : 0) + 6;
-  const bottom = (view ? Math.min(innerHeight, view.height + view.offsetTop) : innerHeight) - (kbar ? kbar.offsetHeight : 0) - 6;
+  const seen = view ? Math.min(innerHeight, view.height + view.offsetTop) : innerHeight;
+  const bottom = (kbar ? Math.min(kbar.getBoundingClientRect().top, seen - kbar.offsetHeight) : seen) - 14;
   if (y + line > bottom) scrollBy(0, y + line - bottom);
   else if (y < top) scrollBy(0, y - top);
 }
