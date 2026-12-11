@@ -44,4 +44,8 @@ function parseUdhaar(line, dict) {
   return { person, amount: p.amount, note };
 }
 
-module.exports = { parseExpense, parseUdhaar, CHANNELS };
+function expandReason(text, dict) {
+  return String(text).split(' ').filter(Boolean).map((w) => own(dict || {}, w.toLowerCase()) || w).join(' ');
+}
+
+module.exports = { parseExpense, parseUdhaar, expandReason, CHANNELS };

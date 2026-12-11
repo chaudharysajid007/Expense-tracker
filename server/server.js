@@ -1,7 +1,7 @@
 const path = require('path');
 const fs = require('fs');
 const express = require('express');
-const { parseExpense, CHANNELS } = require('./parser');
+const { parseExpense, expandReason, CHANNELS } = require('./parser');
 const { load, save } = require('./store');
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
@@ -58,7 +58,7 @@ app.post('/api/expenses', async (req, res) => {
   check(bank !== undefined, 'Bank: mb, ep, jc, hbl, askari ya khali. Cash yahan nahi aata.');
   const { d, v } = await load();
   if (uid && [...d.pending, ...d.archive].some((e) => e.uid === uid)) return res.json({ ok: true });
-  upsert(d, d.pending, id, { ...(validDate(date) ? { date } : !id && { date: today() }), amount, channel: bank, reason: String(reason), ...(uid && { uid }) });
+  upsert(d, d.pending, id, { ...(validDate(date) ? { date } : !id && { date: today() }), amount, channel: bank, reason: req.body.expand ? expandReason(reason, d.dict) : String(reason), ...(uid && { uid }) });
   await save(d, v);
   res.json({ ok: true });
 });

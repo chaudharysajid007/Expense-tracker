@@ -148,7 +148,13 @@ async function autoCut() {
 
 function kharcha() {
   const total = [...state.pending, ...waitingOf('/api/expenses')].reduce((t, e) => t + e.amount, 0);
-  const line = input('Naya kharcha: 1875rs mb idc');
+  const amountNew = numInput('Rakam'), reasonNew = input('Wajah');
+  let bankNew = '';
+  const chips = h('div', { className: 'chips' }, ['mb', 'ep', 'jc', 'hbl', 'askari'].map((bank) =>
+    h('button', { type: 'button', textContent: bank, onclick: (ev) => {
+      bankNew = bankNew === bank ? '' : bank; // dobara tap = hata do
+      chips.querySelectorAll('button').forEach((c) => c.classList.toggle('on', c === ev.target && bankNew !== ''));
+    } })));
   const rows = state.pending.map((e, i) => h('div', { className: 'row', onclick: async () => {
     if (!state.wallet) return toast('Jama salary 0 hai. Pehle salary daalein.', true);
     const cut = Math.min(state.wallet, e.amount);
@@ -176,7 +182,12 @@ function kharcha() {
     box('in', 'Jama salary', state.wallet, 'g'),
     box('out', 'Kharcha baaqi', total, 'r'),
     waitingCard(waitingOf('/api/expenses')),
-    editing ? expenseForm(editing) : card(line, button('Add', async () => { editing = await api('/api/parse', { line: line.value }).catch((e) => { if (!e.offline) throw e; return readLine(line.value); }); pushNav(); draw(); }, 'main wide')),
+    editing ? expenseForm(editing) : card(amountNew, chips, reasonNew, button('Add', () => {
+      const amount = amountOf(amountNew.value);
+      if (!amount) throw new Error('Rakam likhein');
+      addMoney('/api/expenses', { amount, channel: bankNew, reason: reasonNew.value.trim(), date: today(), expand: true });
+      draw();
+    }, 'main wide')),
     h('div', { className: 'buttons' }, button('Salary jama', async () => {
       const text = await askAmount('Salary kitni aayi?');
       if (!text) return;
