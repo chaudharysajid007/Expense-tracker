@@ -258,8 +258,38 @@ function historyText(name, log) {
   return out.join('\n');
 }
 
+// history copy: har entry ki ek line (tareekh: kya hua, baqi) aur aakhir mein "Ab: ..."
+function historyLines(name, log) {
+  const Name = name.charAt(0).toUpperCase() + name.slice(1);
+  const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  const manyYears = new Set(log.map((u) => u.date.slice(0, 4))).size > 1;
+  const when = (d) => Number(d.slice(8)) + ' ' + months[Number(d.slice(5, 7)) - 1] + (manyYears ? ' ' + d.slice(2, 4) : '');
+  const num = (n) => (n >= 10000 ? n.toLocaleString('en-US') : String(n));
+  const left = (t) => (t > 0 ? 'baqi ' + num(t) : t < 0 ? 'mery paas ' + name + ' ke ' + num(-t) : 'hisaab clear');
+  const out = [Name + ' ka hisaab'];
+  let total = 0;
+  for (const u of log) {
+    if (!u.sign) { out.push(when(u.date) + ': ' + u.note); continue; }
+    const before = total;
+    total += u.sign * u.amount;
+    const note = u.note.trim();
+    let what;
+    if (note === 'Total haath se set kiya') what = 'total set kiya';
+    else {
+      const plain = /^(hisaab clear|(udhaa?r|waa?pis)?[ ]*(liya|liye|diya|diye|dia|kiya|kiye|kia)?)$/i.test(note);
+      const given = u.sign < 0 ? 'diye ' + num(u.amount) : before < 0 ? 'us ko diye ' + num(u.amount) : 'udhaar ' + num(u.amount);
+      if (plain) what = given;
+      else if ((note.match(TOKEN) || []).map(normal).includes(String(u.amount))) what = note;
+      else what = u.sign > 0 ? note + ' ' + num(u.amount) : given + ' (' + note + ')';
+    }
+    out.push(when(u.date) + ': ' + what + ', ' + left(total));
+  }
+  out.push('Ab: ' + (total > 0 ? name + ' ny ' + num(total) + ' deny hain' : total < 0 ? 'mery paas ' + name + ' ke ' + num(-total) : 'hisaab clear'));
+  return out.join(String.fromCharCode(10));
+}
+
 async function copyHistory(name, log) {
-  await navigator.clipboard.writeText(historyText(name, log));
+  await navigator.clipboard.writeText(historyLines(name, log));
   toast('History copy ho gayi');
 }
 
