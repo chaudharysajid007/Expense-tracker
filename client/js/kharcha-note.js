@@ -5,15 +5,15 @@ function kharchaSheet() {
     const box = h('dialog', { className: 'sheet tall' });
     const amount = numInput('Rakam'), reason = input('Wajah');
     const error = h('div', { className: 'mute' });
-    const bank = input('Bank ka naam (khali bhi theek)');
-    const chips = h('div', { className: 'chips' }, h('button', { type: 'button', textContent: 'mb', onclick: () => { bank.value = bank.value.trim().toLowerCase() === 'mb' ? '' : 'mb'; } }));
+    const bank = input('Bank (khali bhi theek)');
+    const chips = h('div', { className: 'bankrow' }, bank, h('button', { type: 'button', textContent: 'mb', onclick: () => { bank.value = bank.value.trim().toLowerCase() === 'mb' ? '' : 'mb'; } }));
     box.append(h('form', { className: 'pad', onsubmit: (e) => {
       e.preventDefault();
       if (!amountOf(amount.value)) { error.textContent = 'Rakam likhein'; return; }
       answer = { amount: amountOf(amount.value), channel: bank.value.trim(), reason: reason.value.trim() };
       box.close();
     } },
-    h('p', { textContent: 'Online kharcha (cash nahi)' }), amount, bank, chips, reason, error,
+    h('p', { textContent: 'Online kharcha (cash nahi)' }), amount, chips, reason, error,
     h('button', { className: 'main wide', textContent: 'Add' }),
     h('button', { type: 'button', className: 'wide', textContent: 'Cancel', onclick: () => box.close() })));
     box.onclose = () => { box.remove(); resolve(answer); };

@@ -148,8 +148,8 @@ async function autoCut() {
 function kharcha() {
   const total = [...state.pending, ...waitingOf('/api/expenses')].reduce((t, e) => t + e.amount, 0);
   const amountNew = numInput('Rakam'), reasonNew = input('Wajah');
-  const bankNew = input('Bank ka naam (khali bhi theek)');
-  const chips = h('div', { className: 'chips' }, h('button', { type: 'button', textContent: 'mb', onclick: () => { bankNew.value = bankNew.value.trim().toLowerCase() === 'mb' ? '' : 'mb'; } }));
+  const bankNew = input('Bank (khali bhi theek)');
+  const chips = h('div', { className: 'bankrow' }, bankNew, h('button', { type: 'button', textContent: 'mb', onclick: () => { bankNew.value = bankNew.value.trim().toLowerCase() === 'mb' ? '' : 'mb'; } }));
   const rows = state.pending.map((e, i) => h('div', { className: 'row', onclick: async () => {
     if (!state.wallet) return toast('Jama salary 0 hai. Pehle salary daalein.', true);
     const cut = Math.min(state.wallet, e.amount);
@@ -177,7 +177,7 @@ function kharcha() {
     box('in', 'Jama salary', state.wallet, 'g'),
     box('out', 'Kharcha baaqi', total, 'r'),
     waitingCard(waitingOf('/api/expenses')),
-    editing ? expenseForm(editing) : card(amountNew, bankNew, chips, reasonNew, button('Add', () => {
+    editing ? expenseForm(editing) : card(amountNew, chips, reasonNew, button('Add', () => {
       const amount = amountOf(amountNew.value);
       if (!amount) throw new Error('Rakam likhein');
       addMoney('/api/expenses', { amount, channel: bankNew.value.trim(), reason: reasonNew.value.trim(), date: today(), expand: true });
