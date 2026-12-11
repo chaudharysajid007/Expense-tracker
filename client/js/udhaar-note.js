@@ -3,7 +3,7 @@ function udhaarSheet(names) {
   return new Promise((resolve) => {
     let answer = null;
     const box = h('dialog', { className: 'sheet tall' });
-    const who = input('Naye bande ka naam'), note = input('Wajah'), amount = input('Rakam');
+    const who = input('Naye bande ka naam'), note = input('Wajah'), amount = numInput('Rakam');
     const error = h('div', { className: 'mute' });
     const choose = (chip, name) => {
       chips.querySelectorAll('button').forEach((c) => c.classList.toggle('on', c === chip));

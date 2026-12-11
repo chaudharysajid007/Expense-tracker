@@ -3,7 +3,7 @@ function kharchaSheet() {
   return new Promise((resolve) => {
     let answer = null, channel = '';
     const box = h('dialog', { className: 'sheet tall' });
-    const amount = input('Rakam'), reason = input('Wajah');
+    const amount = numInput('Rakam'), reason = input('Wajah');
     const error = h('div', { className: 'mute' });
     const chips = h('div', { className: 'chips' }, ['mb', 'ep', 'jc', 'hbl', 'askari'].map((bank) =>
       h('button', { type: 'button', textContent: bank, onclick: (e) => {

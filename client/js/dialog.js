@@ -30,6 +30,13 @@ function sheet(text, { field, choices = [], ok = 'Haan', danger } = {}) {
   });
 }
 const askText = (text) => sheet(text, { field: input(''), ok: 'OK' });
+// sirf number: phone par number keypad khulta hai, aur 10k / Rs / , jaise akshar likhne hi nahi dete
+const numInput = (placeholder = '', value = '') => {
+  const field = h('input', { placeholder, value: String(value), inputMode: 'numeric', autocomplete: 'off' });
+  field.addEventListener('input', () => { const clean = field.value.replace(/[^0-9]/g, ''); if (clean !== field.value) field.value = clean; });
+  return field;
+};
+const askAmount = (text) => sheet(text, { field: numInput(''), ok: 'OK' });
 const askPin = (text, danger) => sheet(text, {
   field: h('input', { type: 'tel', className: 'secret', autocomplete: 'off', placeholder: '••••' }), ok: 'OK', danger,
 });

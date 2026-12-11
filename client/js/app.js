@@ -110,7 +110,7 @@ function draw() {
 
 /* ---------- Kharcha ---------- */
 function expenseForm(e) {
-  const amount = input('Rakam', e.amount);
+  const amount = numInput('Rakam', e.amount);
   const channel = input('Bank (mb, ep, jc...) ya khali', e.channel);
   const reason = input('Wajah', e.reason);
   const date = input('', e.id ? e.date : today(), 'date');
@@ -178,7 +178,7 @@ function kharcha() {
     waitingCard(waitingOf('/api/expenses')),
     editing ? expenseForm(editing) : card(line, button('Add', async () => { editing = await api('/api/parse', { line: line.value }).catch((e) => { if (!e.offline) throw e; return readLine(line.value); }); pushNav(); draw(); }, 'main wide')),
     h('div', { className: 'buttons' }, button('Salary jama', async () => {
-      const text = await askText('Salary kitni aayi?');
+      const text = await askAmount('Salary kitni aayi?');
       if (!text) return;
       const salary = amountOf(text);
       if (!salary) throw new Error('Salary theek likhein');
@@ -259,7 +259,7 @@ async function copyHistory(name, log) {
 
 function personPage() {
   const e = editing || {};
-  const amount = input('Rakam', e.amount || '');
+  const amount = numInput('Rakam', e.amount || '');
   const note = input('Kya hua? (note)', e.note);
   const date = input('', e.date || today(), 'date');
   const save = (sign) => () => {
