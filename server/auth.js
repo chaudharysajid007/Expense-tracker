@@ -19,7 +19,9 @@ module.exports = (app) => {
     const ip = req.ip; // Koyeb ke peeche: trust proxy=1, is liye spoof kiya X-Forwarded-For nahi chalta
     if (Date.now() - hour > 3600000) { hour = Date.now(); total = 0; tries.clear(); }
     const t0 = tries.get(ip) || { n: 0, until: 0 };
-    if (Date.now() < t0.until || ++total > 100) return res.status(429).json({ error: 'Thori der baad koshish karein' });
+    // poori site ki ek-sath limit bari rakhi hai (sirf server-abuse rokne ko) — chhoti rakhne se
+    // bohot saari alag IPs se mil kar asal malik hi lock ho sakta tha (per-IP wala neeche wala check asli rok hai)
+    if (Date.now() < t0.until || ++total > 2000) return res.status(429).json({ error: 'Thori der baad koshish karein' });
     if (++t0.n >= 5) { t0.until = Date.now() + 15 * 60000; t0.n = 0; }
     tries.set(ip, t0);
     const { email = '', password = '' } = req.body || {};
