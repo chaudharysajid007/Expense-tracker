@@ -3,7 +3,7 @@ const money = (n) => 'Rs ' + Number(n).toLocaleString('en-US');
 // 2026-12-08 -> 8 Dec 26
 const shortDate = (d) => Number(d.slice(8)) + ' ' + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(d.slice(5, 7)) - 1] + ' ' + d.slice(2, 4);
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
-let state, tab = 'kharcha', person = null, editing = null, salary = 0, picked = [], busy = false, fromSearch = false;
+let state, tab = 'diary', person = null, editing = null, salary = 0, picked = [], busy = false, fromSearch = false;
 
 function h(tag, props, ...kids) {
   const e = document.createElement(tag);
@@ -327,7 +327,7 @@ function pushNav(extra) { history.pushState({ tab, person, editing: editing && {
 addEventListener('popstate', (e) => {
   if (locked) return; // pehle fingerprint se khulo, phir purani jagah
   const s = e.state || {};
-  tab = s.tab || 'kharcha'; person = s.person ?? null; editing = s.editing ?? null; fromSearch = Boolean(s.fromSearch);
+  tab = s.tab || 'diary'; person = s.person ?? null; editing = s.editing ?? null; fromSearch = Boolean(s.fromSearch);
   if (s.screen === 'note') return openNote(s.date, s.query || '', true);
   if (s.screen === 'backup') return backupPage(true);
   if (s.screen === 'print') return printMonth(s.month, true);
