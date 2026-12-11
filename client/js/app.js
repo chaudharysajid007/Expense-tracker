@@ -28,7 +28,7 @@ async function api(url, body) {
   try { r = await fetch(url, options); } catch { r = null; }
   offline = !r || r.status === 503;
   if (offline) throw Object.assign(new Error('Net nahi hai'), { offline: true });
-  if (r.status === 401 && url !== '/api/login') { wipeLocal(); showLogin(); }
+  if (r.status === 401 && url !== '/api/login') { wipeCache(); showLogin(); }
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || 'Error');
   return j;
@@ -180,7 +180,7 @@ function kharcha() {
     box('in', 'Jama salary', state.wallet, 'g'),
     box('out', 'Kharcha baaqi', total, 'r'),
     waitingCard(waitingOf('/api/expenses')),
-    editing ? expenseForm(editing) : card(line, button('Add', async () => { editing = await api('/api/parse', { line: line.value }).catch((e) => { if (!e.offline) throw e; return readLine(line.value); }); draw(); }, 'main wide')),
+    editing ? expenseForm(editing) : card(line, button('Add', async () => { editing = await api('/api/parse', { line: line.value }).catch((e) => { if (!e.offline) throw e; return readLine(line.value); }); pushNav(); draw(); }, 'main wide')),
     h('div', { className: 'buttons' }, button('Salary jama', async () => {
       const text = await askText('Salary kitni aayi?');
       if (!text) return;
@@ -326,7 +326,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 
 let locked = false;
 // phone ka back button: step-by-step wapas, foran app band na ho
-function pushNav(extra) { history.pushState({ tab, person, editing, fromSearch, ...extra }, ''); }
+// PIN kabhi browser history mein na jaye (wahan se nikal sakta hai) — wapas aane par dobara type karna parega
+function pushNav(extra) { history.pushState({ tab, person, editing: editing && { ...editing, pin: undefined }, fromSearch, ...extra }, ''); }
 addEventListener('popstate', (e) => {
   if (locked) return; // pehle fingerprint se khulo, phir purani jagah
   const s = e.state || {};

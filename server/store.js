@@ -36,7 +36,10 @@ async function load() {
 
 async function save(d, v) {
   const col = (await connect()).collection('store');
-  if (v === 0) return col.insertOne({ _id: 'main', v: 1, data: encrypt(d) });
+  if (v === 0) {
+    try { return await col.insertOne({ _id: 'main', v: 1, data: encrypt(d) }); }
+    catch (e) { if (e.code === 11000) throw new Error('Data badal chuka hai, page refresh karein'); throw e; }
+  }
   const r = await col.updateOne({ _id: 'main', v }, { $set: { v: v + 1, data: encrypt(d) } });
   if (!r.matchedCount) throw new Error('Data badal chuka hai, page refresh karein');
 }

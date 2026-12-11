@@ -47,6 +47,9 @@ async function fetchRecent(force) {
 
 // logout par phone se sab mitao (bhejna baqi ho to pehle poochho)
 const wipeLocal = () => Object.keys(localStorage).forEach((k) => (k.startsWith('note-') || k.startsWith('draft-') || k === 'money' || k === 'queue') && localStorage.removeItem(k));
+// sirf 401 par: purani dikhi hui diary/paisa ki cache mitao, lekin likha-par-abhi-save-na-hua kaam
+// (draft-* ya net na hone ki wajah se ruki hui entries) mat chhero — session expire hona data khone ki wajah nahi banni chahiye
+const wipeCache = () => Object.keys(localStorage).forEach((k) => (k.startsWith('note-') || k === 'money') && localStorage.removeItem(k));
 async function logoutNow(all) {
   const unsent = pending().length + waitingMoney().length;
   if (unsent && !(await sheet(unsent + ' cheez abhi database mein nahi gayi. Logout se woh hamesha ke liye mit jayegi.', { ok: 'Phir bhi logout', danger: true }))) return;
