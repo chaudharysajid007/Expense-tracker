@@ -325,13 +325,11 @@ function editNote(date, note, pin = '', query = '', start = 0) {
     timer = setTimeout(save, 1500);
   };
   const changed = (field) => { record(field); commit(); };
-  const keepCursorVisible = () => { if (body.selectionEnd >= body.value.length - 1) requestAnimationFrame(() => body.scrollIntoView({ block: 'end' })); };
   heading.oninput = () => changed('h');
   body.oninput = () => {
     changed('b');
     if (/(^|\n)\*\*$/.test(body.value.slice(0, body.selectionStart))) addLine('**', true);
     if (/(^|\n)##$/.test(body.value.slice(0, body.selectionStart))) addLine('##', true);
-    keepCursorVisible();
   };
   const undo = stay({ textContent: '↶', ariaLabel: 'Undo', onclick: () => jumpTo(-1) });
   const redo = stay({ textContent: '↷', ariaLabel: 'Redo', onclick: () => jumpTo(1) });
