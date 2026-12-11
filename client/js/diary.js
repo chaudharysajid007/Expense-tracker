@@ -125,6 +125,30 @@ function copyRow(label, text) {
   return h('div', { className: 'copyrow' }, h('span', { className: 'mute', textContent: label }), copy);
 }
 
+// cursor hamesha upar wali patti aur neeche keyboard wali patti ke beech dikhe
+function revealCaret(el) {
+  if (!el || el.tagName !== 'TEXTAREA' || !el.closest('.editor') || document.activeElement !== el) return;
+  const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+  const mirror = document.createElement('div');
+  for (const p of ['boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'lineHeight', 'wordSpacing', 'tabSize']) mirror.style[p] = cs[p];
+  Object.assign(mirror.style, { position: 'absolute', visibility: 'hidden', top: '0', left: '-9999px', width: r.width + 'px', height: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'break-word' });
+  mirror.textContent = el.value.slice(0, el.selectionEnd);
+  const mark = document.createElement('span');
+  mark.textContent = '|';
+  mirror.append(mark);
+  document.body.append(mirror);
+  const line = parseFloat(cs.lineHeight) || 24;
+  const y = r.top + mark.offsetTop - el.scrollTop;
+  mirror.remove();
+  const view = window.visualViewport, bar = document.querySelector('.readbar'), kbar = document.querySelector('.kbar');
+  const top = (bar ? bar.getBoundingClientRect().bottom : 0) + 6;
+  const bottom = (view ? Math.min(innerHeight, view.height + view.offsetTop) : innerHeight) - (kbar ? kbar.offsetHeight : 0) - 6;
+  if (y + line > bottom) scrollBy(0, y + line - bottom);
+  else if (y < top) scrollBy(0, y - top);
+}
+const revealSoon = (el) => { requestAnimationFrame(() => revealCaret(el)); setTimeout(() => revealCaret(el), 150); setTimeout(() => revealCaret(el), 400); };
+window.visualViewport?.addEventListener('resize', () => revealSoon(document.activeElement));
+
 // likhne wali patti keyboard ke upar chipki rahe
 function placeBar() {
   const bar = document.querySelector('.kbar');
@@ -339,6 +363,7 @@ function editNote(date, note, pin = '', query = '', start = 0) {
   reset();
   flush = save;
   flush.date = date;
+  for (const area of [heading, body]) for (const ev of ['input', 'keyup', 'click', 'focus']) area.addEventListener(ev, () => revealSoon(area));
 
   $('app').replaceChildren(
     h('div', { className: 'readbar' }, h('div', { className: 'buttons' },
