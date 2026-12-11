@@ -271,7 +271,16 @@ function personPage() {
     draw();
   };
   const total = balance(person);
-  const newTotal = input('Naya total (jaise 5000 ya -400)');
+  const newTotal = numInput('Naya total');
+  const setTotal = (side) => async () => {
+    const text = newTotal.value.trim();
+    const n = amountOf(text);
+    if (!n && text !== '0') throw new Error('Total likhein');
+    const diff = n * side - total;
+    if (!diff) return;
+    const pin = await askPin(person + ' ka total badalne ke liye code');
+    if (pin) await send('/api/udhaar', { person, sign: Math.sign(diff), amount: Math.abs(diff), note: 'Total haath se set kiya', pin });
+  };
   const log = state.udhaar.filter((u) => u.person === person).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   return [
     header('Udhaar'),
@@ -293,15 +302,7 @@ function personPage() {
       e.id && h('div', { className: 'buttons' },
         button('Delete', async () => { const pin = await askPin('Yeh entry delete karne ke liye code', true); if (pin) await send('/api/udhaar/delete', { id: e.id, pin }); }, 'danger'),
         button('Cancel', () => history.back()))),
-    card(newTotal, button('Set', async () => {
-      const text = newTotal.value.trim();
-      const target = amountOf(text.replace(/^-/, '')) * (text.startsWith('-') ? -1 : 1);
-      if (!target && text !== '0') throw new Error('Total likhein');
-      const diff = target - total;
-      if (!diff) return;
-      const pin = await askPin(person + ' ka total badalne ke liye code');
-      if (pin) await send('/api/udhaar', { person, sign: Math.sign(diff), amount: Math.abs(diff), note: 'Total haath se set kiya', pin });
-    })),
+    card(newTotal, h('div', { className: 'buttons' }, button('Lene hain', setTotal(1), 'g'), button('Dene hain', setTotal(-1), 'r'))),
     log.length && button('📋 History copy karo', () => copyHistory(person, log, total), 'main wide'),
     log.length && h('div', { className: 'buttons' },
       button('Hisaab clear', async () => {
