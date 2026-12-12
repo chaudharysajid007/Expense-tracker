@@ -76,7 +76,7 @@ function passBox(pass) {
 }
 
 function showLogin() {
-  if (document.querySelector('.login')) return; // likha hua na mite
+  if (document.querySelector('.login input')) return; // likha hua na mite (lock screen mein input nahi, wahan login dikhana hai)
   $('tabs').hidden = true;
   const email = input('Email', '', 'email');
   const pass = input('Password', '', 'password');
@@ -84,6 +84,7 @@ function showLogin() {
     h('h1', { textContent: 'Meri diary' }), h('p', { className: 'mute', textContent: 'Sirf aap ke liye' }), email, passBox(pass),
     button('Kholo', async () => {
       await api('/api/login', { email: email.value, password: pass.value });
+      locked = false; // password se khul gaya, ab fingerprint dobara na maango
       await load();
       sync().then(() => fetchRecent(true));
     }, 'main wide')));
