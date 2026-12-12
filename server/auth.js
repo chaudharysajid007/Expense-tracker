@@ -10,9 +10,12 @@ let dbp, total = 0, hour = 0;
 const tries = new Map(); // ip -> ghalat koshishein
 const getDb = () => (dbp ||= connect().catch((e) => { dbp = null; throw e; }));
 
+const devKey = (req) => /(?:^|; ?)dk=([a-f0-9]{64})/.exec(req.headers.cookie || '')?.[1];
 const token = (req) => /(?:^|;\s*)sid=([a-f0-9]{64})/.exec(req.headers.cookie || '')?.[1];
 const cookie = (req, value, age) => `sid=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}` +
   (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
+
+const devCookie = (req, value) => cookie(req, value, 365 * 86400).replace('sid=', 'dk=');
 
 module.exports = (app) => {
   app.post('/api/login', async (req, res) => {
@@ -21,7 +24,10 @@ module.exports = (app) => {
     const t0 = tries.get(ip) || { n: 0, until: 0 };
     // poori site ki ek-sath limit bari rakhi hai (sirf server-abuse rokne ko) — chhoti rakhne se
     // bohot saari alag IPs se mil kar asal malik hi lock ho sakta tha (per-IP wala neeche wala check asli rok hai)
-    if (Date.now() < t0.until || ++total > 2000) return res.status(429).json({ error: 'Thori der baad koshish karein' });
+    // jis phone/browser se pehle login ho chuka hai (dk cookie), us par poori-site wali limit nahi lagti, taake koi bahar se bhar-maar kar maalik ko lock na kar sake
+    const dk = devKey(req);
+    const known = Boolean(dk) && Boolean(await (await getDb()).collection('sessions').findOne({ _id: 'dk:' + sha(dk) }));
+    if (Date.now() < t0.until || (!known && ++total > 2000)) return res.status(429).json({ error: 'Thori der baad koshish karein' });
     if (++t0.n >= 5) { t0.until = Date.now() + 15 * 60000; t0.n = 0; }
     tries.set(ip, t0);
     const { email = '', password = '' } = req.body || {};
@@ -33,7 +39,13 @@ module.exports = (app) => {
     tries.delete(ip); total = 0;
     const t = crypto.randomBytes(32).toString('hex');
     await db.collection('sessions').insertOne({ _id: sha(t), expires: new Date(Date.now() + DAYS * 864e5) });
-    res.set('Set-Cookie', cookie(req, t, DAYS * 86400)).json({ ok: true });
+    const cookies = [cookie(req, t, DAYS * 86400)];
+    if (!known) {
+      const k = crypto.randomBytes(32).toString('hex');
+      await db.collection('sessions').insertOne({ _id: 'dk:' + sha(k), expires: new Date(Date.now() + 365 * 864e5) });
+      cookies.push(devCookie(req, k));
+    }
+    res.set('Set-Cookie', cookies).json({ ok: true });
   });
 
   // is ke baad har /api route par login lazmi

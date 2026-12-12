@@ -9,6 +9,9 @@ const check = (ok, msg) => { if (!ok) throw new Error(msg); };
 const validAmount = (n) => Number.isInteger(n) && n > 0 && n <= 1e10;
 const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 
+const text = (v, max, msg) => check(v === undefined || (typeof v === 'string' && v.length <= max), msg);
+const whole = (v) => v == null || Number.isInteger(v);
+
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1); // Koyeb ke peeche ek hi load balancer hai
@@ -51,6 +54,11 @@ function upsert(d, list, id, entry) {
 
 app.post('/api/expenses', async (req, res) => {
   const { id, amount, channel = '', reason = '', date, uid } = req.body;
+  check(whole(id), 'Entry ghalat');
+  text(channel, 100, 'Bank ka naam ghalat');
+  text(reason, 1000, 'Wajah ghalat');
+  text(date, 10, 'Tareekh ghalat');
+  text(uid, 64, 'Entry ghalat');
   if (id) require('./diary').checkPin(req.body.pin); // purani line badalna = code
   const name = String(channel).trim();
   const bank = Object.hasOwn(CHANNELS, name.toLowerCase()) ? CHANNELS[name.toLowerCase()] : name.slice(0, 30);
@@ -65,6 +73,11 @@ app.post('/api/expenses', async (req, res) => {
 // sign: 1 jama, -1 minus, 0 sirf note
 app.post('/api/udhaar', async (req, res) => {
   const { id, person, sign, note = '', date, uid } = req.body;
+  check(whole(id), 'Entry ghalat');
+  text(person, 100, 'Naam ghalat');
+  text(note, 2000, 'Note ghalat');
+  text(date, 10, 'Tareekh ghalat');
+  text(uid, 64, 'Entry ghalat');
   const name = String(person || '').trim().toLowerCase();
   const amount = sign === 0 ? 0 : req.body.amount;
   check(name, 'Naam nahi mila');

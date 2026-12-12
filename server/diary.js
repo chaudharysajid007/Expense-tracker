@@ -2,6 +2,7 @@ const connect = require('./db');
 const { encrypt, decrypt } = require('./store');
 
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+const realDate = (s) => typeof s === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s) && s >= '1900-01-01' && s <= '2200-12-31' && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 const notes = async () => (await connect()).collection('diary');
 
 // Done dabaya ho, ya note 2 din purana ho, to lock
@@ -70,7 +71,7 @@ module.exports = (app) => {
     const { date } = req.params;
     const { heading, body, v, pin, done } = req.body;
     if (typeof heading !== 'string' || typeof body !== 'string') throw new Error('Note ghalat hai');
-    if (!isDate(date)) throw new Error('Tareekh ghalat');
+    if (!realDate(date)) throw new Error('Tareekh ghalat');
     const col = await notes();
     const old = await col.findOne({ _id: date });
     if ((old ? old.v : 0) !== v) throw new Error('Yeh note kahin aur badla gaya hai, dobara kholein');
