@@ -7,10 +7,11 @@ function backupPage(fromPop) {
     card(h('b', { textContent: 'Poora data file (wapas laane ke liye)' }),
       h('p', { className: 'mute', textContent: 'Saari diary, kharcha, udhaar. Is file mein sab kuch saaf likha hota hai, kisi ko na dein.' }),
       button('Data file download', downloadAll, 'main')),
-    card(h('b', { textContent: 'App khulte waqt fingerprint' }),
+    card(h('b', { textContent: 'Fingerprint lock' }),
       h('p', { className: 'mute', textContent: fpStored()
-        ? 'Lagi hui hai. Har dafa app khulte ya wapas aate waqt yeh maangi jayegi, net ho ya na ho.'
-        : 'Lagao to har dafa app khulte waqt fingerprint maangi jayegi, net ho ya na ho.' }),
+        ? 'Lagi hui hai. Neeche chuni hui der kuch na karo, ya upar Lock dabao, to yeh maangi jayegi, net ho ya na ho.'
+        : 'Lagao to kuch der kuch na karne par (ya Lock dabane par) fingerprint maangi jayegi, net ho ya na ho.' }),
+      fpStored() && lockChips(),
       fpStored()
         ? button('Fingerprint hatao', async () => {
             const pin = await askPin('Hatane ke liye asli code', true);

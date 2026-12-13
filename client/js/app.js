@@ -58,6 +58,7 @@ function amountOf(text) {
 }
 
 const LINE = {
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.5 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
 };
@@ -388,10 +389,55 @@ addEventListener('popstate', (e) => {
 });
 history.replaceState({ tab, person: null, editing: null, fromSearch: false }, '');
 function boot() {
+  touch(true);
   // server jagne ka intezar kiye baghair phone ki copy foran dikhao (taaza data aate hi badal jayega)
   const copy = cachedMoney();
   if (copy) { state = { wallet: 0, ...copy }; instant = true; draw(); }
   load().then(sync).then(() => fetchRecent()).catch((e) => { instant = false; if (e.offline) offlineHome(); });
+}
+// ---- auto-lock: kuch der kuch na karo to lock, ya upar ka Lock button ----
+let lastWrite = 0;
+function touch(force) {
+  const n = Date.now();
+  if (!force && n - lastWrite < 4000) return;
+  lastWrite = n;
+  try { localStorage.setItem('lastActive', String(n)); } catch {}
+}
+for (const ev of ['pointerdown', 'keydown', 'input', 'touchstart', 'scroll']) addEventListener(ev, () => touch(), { capture: true, passive: true });
+function lockMinutes() {
+  let v = null;
+  try { v = localStorage.getItem('lockAfter'); } catch {}
+  return v === null ? 5 : Number(v) || 0;
+}
+function shouldLock() {
+  const m = lockMinutes();
+  if (!m) return false;
+  let t = 0;
+  try { t = Number(localStorage.getItem('lastActive')) || 0; } catch {}
+  return !t || Date.now() - t > m * 60000;
+}
+function lockNow() {
+  if (!fpStored() || locked) return;
+  try { if (flush) flush(); } catch {}
+  document.querySelectorAll('dialog.sheet').forEach((d) => d.close());
+  locked = true;
+  lockScreen();
+}
+const lockbar = h('div', { id: 'lockbar' }, h('button', { type: 'button', ariaLabel: 'App lock karo', onclick: lockNow }, lineIcon('lock', 18), 'Lock'));
+document.body.append(lockbar);
+const syncLockbar = () => document.body.classList.toggle('lockable', Boolean(fpStored()) && !locked && !document.querySelector('.login'));
+new MutationObserver(syncLockbar).observe($('app'), { childList: true });
+setInterval(() => { if (!document.hidden && !locked && fpStored() && shouldLock()) lockNow(); }, 10000);
+function lockChips() {
+  const row = h('div', { className: 'chips' });
+  const mark = () => { for (const b of row.children) b.classList.toggle('on', b.dataset.v === String(lockMinutes())); };
+  for (const [v, label] of [['1', '1 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Kabhi nahi']]) {
+    const b = h('button', { type: 'button', textContent: label, onclick: () => { try { localStorage.setItem('lockAfter', v); } catch {} mark(); } });
+    b.dataset.v = v;
+    row.append(b);
+  }
+  mark();
+  return h('div', {}, h('p', { className: 'mute', textContent: 'Kitni der kuch na karne par lock ho:' }), row);
 }
 // fingerprint lagi ho to app khulte/wapas aate waqt pehle wahi maango, net ho ya na ho
 function lockScreen() {
@@ -407,7 +453,7 @@ function lockScreen() {
     }, 'wide')));
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (fpStored()) locked = true; return; }
-  if (locked) lockScreen();
+  if (document.hidden) return;
+  if (locked) lockScreen(); else if (fpStored() && shouldLock()) lockNow();
 });
-if (fpStored()) { locked = true; lockScreen(); } else { boot(); }
+if (fpStored() && shouldLock()) { locked = true; lockScreen(); } else { boot(); }

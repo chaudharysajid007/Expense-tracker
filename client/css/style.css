@@ -30,9 +30,10 @@ mark.now { background: #fb923c; }
 .findbar span { white-space: nowrap; }
 @media print {
   :root { --bg: #fff; --card: #fff; --text: #000; --mute: #444; --line: #ccc; }
-  nav, .noprint { display: none !important; }
+  nav, .noprint, #lockbar { display: none !important; }
   main { max-width: none; padding: 0; }
   h3 { break-after: avoid; margin: 18px 0 4px; }
+  body.lockable main { padding-top: 0; }
 }
 dialog.sheet { width: calc(100% - 24px); max-width: 420px; margin: auto auto 14px; padding: 0; border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--text); box-shadow: 0 12px 40px #0006; animation: up .18s ease-out; }
 dialog.sheet:has(input) { margin-top: 18vh; margin-bottom: auto; }
@@ -127,3 +128,8 @@ nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-wi
 .kbar button.off { opacity: .35; }
 .ico { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: -3px; }
 .passbox button { display: grid; place-items: center; color: var(--mute); }
+#lockbar { display: none; }
+body.lockable #lockbar { display: flex; position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 4; align-items: center; justify-content: flex-end; padding: 0 10px; background: var(--bg); border-bottom: 1px solid var(--line); }
+#lockbar button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--mute); padding: 6px 8px; font-size: 13px; }
+body.lockable main { padding-top: 54px; }
+body.lockable .readbar, body.lockable .findbar, body.lockable .topbar { top: 40px; }
