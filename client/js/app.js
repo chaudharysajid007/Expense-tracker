@@ -57,6 +57,20 @@ function amountOf(text) {
   return m ? Math.round(m[1] * (!m[2] ? 1 : m[2][0] === 'l' ? 1e5 : 1e3)) : 0;
 }
 
+const LINE = {
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.5 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+};
+function lineIcon(name, size = 18) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('width', size);
+  s.setAttribute('height', size);
+  s.setAttribute('class', 'ico');
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = LINE[name];
+  return s;
+}
 const ICONS = {
   diary: '<path d="M6 3h12v18H6zM10 3v18"/>',
   kharcha: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M16 13h2M6 6l10-3v3"/>',
@@ -68,10 +82,11 @@ const amt = (text, className = '') => h('b', { className: 'amt ' + className, te
 
 // password dekhne wali aankh
 function passBox(pass) {
-  const show = h('button', { type: 'button', textContent: '🙈', ariaLabel: 'Password dikhayein', onclick: () => {
+  const show = h('button', { type: 'button', ariaLabel: 'Password dikhayein', onclick: () => {
     pass.type = pass.type === 'password' ? 'text' : 'password';
-    show.textContent = pass.type === 'password' ? '🙈' : '👁';
+    show.replaceChildren(lineIcon(pass.type === 'password' ? 'eyeoff' : 'eye', 22));
   } });
+  show.append(lineIcon('eyeoff', 22));
   return h('div', { className: 'passbox' }, pass, show);
 }
 
