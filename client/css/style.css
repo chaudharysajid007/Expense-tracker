@@ -265,3 +265,12 @@ nav button:active { transform: none; box-shadow: none; background: rgba(124, 92,
   .card.in::after, .card.out::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 1px rgba(170, 130, 255, .85), 0 0 22px rgba(150, 100, 255, .6); opacity: .1; will-change: opacity; animation: cardglow 4s ease-in-out infinite; }
   .card.out::after { box-shadow: 0 0 0 1px rgba(255, 120, 160, .85), 0 0 22px rgba(255, 70, 120, .55); animation-delay: -1.8s; }
 }
+/* step107: 1 saal pehle card (teal) */
+.card.memory { display: flex; gap: 12px; align-items: center; border-color: #1f6b78; }
+.card.memory .mem-box { flex: none; width: 56px; padding: 8px 0; border-radius: 14px; display: grid; place-items: center; gap: 2px; background: linear-gradient(160deg, rgba(60, 220, 235, .28), rgba(15, 120, 150, .3)); border: 1px solid #2a8fa0; color: #9ff1fa; font-size: 11px; box-shadow: 0 0 14px rgba(30, 200, 220, .45); }
+.card.memory .mem-box b { font-size: 15px; color: #fff; letter-spacing: 0; }
+.card.memory .mem-lab { color: #7fe7f2; font-size: 12px; font-weight: 700; line-height: 1; margin-bottom: 4px; }
+.card.memory:active { box-shadow: 0 0 0 3px rgba(90, 230, 240, .3), 0 0 22px rgba(30, 200, 220, .55); background-color: rgba(60, 220, 235, .08); }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .card.memory::before { box-shadow: 0 0 0 1px rgba(90, 230, 240, .95), 0 0 24px rgba(30, 200, 220, .45); }
+}

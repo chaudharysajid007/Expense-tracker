@@ -65,7 +65,8 @@ async function diaryList() {
   const old = (Number(today().slice(0, 4)) - 1) + today().slice(4);
   const note = await api('/api/diary/' + old);
   if (note.v) memory.append(h('div', { className: 'card memory', onclick: () => openNote(old) },
-    h('b', { textContent: 'Aaj ke din, 1 saal pehle' }), h('div', { className: 'pre', textContent: note.heading || note.body.slice(0, 120) + '...' })));
+    h('div', { className: 'mem-box' }, lineIcon('history', 20), h('b', { textContent: '1 saal' })),
+    h('div', null, h('div', { className: 'mem-lab', textContent: 'Aaj ke din, 1 saal pehle' }), h('div', { className: 'pre', textContent: note.heading || note.body.slice(0, 120) + '...' }))));
   const { days } = await api('/api/streak');
   if (days > 1) streak.replaceChildren(h('span', { className: 'fire', textContent: '🔥' }), ' ' + days + ' din se roz likh rahe ho');
 }
