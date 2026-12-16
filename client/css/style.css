@@ -133,3 +133,6 @@ body.lockable #lockbar { display: flex; position: fixed; top: 0; left: 0; right:
 #lockbar button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--mute); padding: 6px 8px; font-size: 13px; }
 body.lockable main { padding-top: 54px; }
 body.lockable .readbar, body.lockable .findbar, body.lockable .topbar { top: 40px; }
+.fire { display: inline-block; transform-origin: 50% 90%; filter: drop-shadow(0 0 3px #ff9500) drop-shadow(0 0 8px rgba(255, 90, 0, .6)); animation: flame 1.6s ease-in-out infinite; }
+@keyframes flame { 0%, 100% { transform: scale(1) rotate(-2deg); filter: drop-shadow(0 0 3px #ff9500) drop-shadow(0 0 8px rgba(255, 90, 0, .6)); } 50% { transform: scale(1.12) rotate(2deg); filter: drop-shadow(0 0 6px #ffb02e) drop-shadow(0 0 16px rgba(255, 90, 0, .9)); } }
+@media (prefers-reduced-motion: reduce) { .fire { animation: none; } }
