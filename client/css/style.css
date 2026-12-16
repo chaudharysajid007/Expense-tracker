@@ -250,3 +250,12 @@ nav button:active { transform: none; box-shadow: none; background: rgba(124, 92,
 }
 @media screen and (max-width: 430px) { .pair .card { padding: 10px 12px; grid-template-columns: 34px 1fr; column-gap: 8px; } .pair .card::before { width: 34px; height: 34px; background-size: 18px; } }
 @media screen and (min-width: 371px) and (max-width: 430px) { .pair b { font-size: 16px; } }
+/* step105: card border glow */
+.card.day, .card.memory, .pair .card { position: relative; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  @keyframes cardglow { 0%, 100% { opacity: .1; } 50% { opacity: 1; } }
+  .card.day::before, .card.memory::before, .pair .card::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 1px rgba(170, 130, 255, .85), 0 0 22px rgba(150, 100, 255, .6); opacity: .1; will-change: opacity; animation: cardglow 4s ease-in-out infinite; }
+  .card.day:nth-child(2n)::before, .pair .card:nth-child(2n)::after { animation-delay: -1.3s; }
+  .card.day:nth-child(3n)::before { animation-delay: -2.4s; }
+  .card.day:nth-child(n+14)::before { animation: none; opacity: 0; }
+}
