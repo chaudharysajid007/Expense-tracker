@@ -259,3 +259,9 @@ nav button:active { transform: none; box-shadow: none; background: rgba(124, 92,
   .card.day:nth-child(3n)::before { animation-delay: -2.4s; }
   .card.day:nth-child(n+14)::before { animation: none; opacity: 0; }
 }
+/* step106: kharcha cards glow */
+.card.in, .card.out { position: relative; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .card.in::after, .card.out::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 1px rgba(170, 130, 255, .85), 0 0 22px rgba(150, 100, 255, .6); opacity: .1; will-change: opacity; animation: cardglow 4s ease-in-out infinite; }
+  .card.out::after { box-shadow: 0 0 0 1px rgba(255, 120, 160, .85), 0 0 22px rgba(255, 70, 120, .55); animation-delay: -1.8s; }
+}
