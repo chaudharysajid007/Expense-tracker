@@ -208,3 +208,26 @@ body.lockable .readbar, body.lockable .findbar, body.lockable .topbar { top: 40p
 .lockscreen:has(.lk-field) .lk-tag { width: 52%; }
 @media screen and (max-width: 370px) { .pair .card { min-width: 0; padding: 10px; grid-template-columns: 34px 1fr; column-gap: 8px; } .pair .card::before { width: 34px; height: 34px; background-size: 18px; } .pair b { font-size: 15px; } }
 @media (max-height: 560px) { .lockscreen:has(.lk-field) { justify-content: flex-start; padding-top: 14px; } .lockscreen:has(.lk-field) .lk-tile { display: none; } .lockscreen:has(.lk-field) .lk-foot { display: none; } }
+/* animations: cards ka aana, button dabne par glow, lock tile ki saans */
+button, .card.day { -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes breathe { 0%, 100% { box-shadow: 0 0 26px rgba(124, 92, 255, .55), inset 0 0 22px rgba(150, 110, 255, .35); } 50% { box-shadow: 0 0 46px rgba(150, 110, 255, .95), inset 0 0 30px rgba(170, 130, 255, .6); } }
+  #app > .card, #app > .pair, #app > div:not([class]) > .card { animation: rise .32s ease-out backwards; }
+  #app > div:not([class]) > :nth-child(2) { animation-delay: .08s; }
+  #app > div:not([class]) > :nth-child(3) { animation-delay: .14s; }
+  #app > div:not([class]) > :nth-child(n+4) { animation-delay: .2s; }
+  #app > :nth-child(2) { animation-delay: .03s; }
+  #app > :nth-child(3) { animation-delay: .06s; }
+  #app > :nth-child(4) { animation-delay: .09s; }
+  #app > :nth-child(5) { animation-delay: .12s; }
+  #app > :nth-child(6) { animation-delay: .15s; }
+  #app > :nth-child(7) { animation-delay: .18s; }
+  #app > :nth-child(n+8) { animation-delay: .21s; }
+  .lk-tile { animation: breathe 3.4s ease-in-out infinite; }
+  button, .card.day { transition: box-shadow .28s ease, transform .12s ease, background-color .2s ease; }
+}
+button:active, .card.day:active { transform: scale(.97); box-shadow: 0 0 0 3px rgba(150, 100, 255, .38), 0 0 26px rgba(124, 92, 255, .75); }
+button.main:active { box-shadow: 0 0 0 4px rgba(170, 120, 255, .45), 0 0 34px rgba(140, 80, 255, .95); }
+button.danger:active, button.main.red:active { box-shadow: 0 0 0 3px rgba(255, 77, 109, .4), 0 0 26px rgba(255, 60, 90, .8); }
+nav button:active { transform: none; box-shadow: none; background: rgba(124, 92, 255, .18); }
