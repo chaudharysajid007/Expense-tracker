@@ -116,6 +116,7 @@ function showLogin() {
     button('Kholo', async () => {
       await api('/api/login', { email: email.value, password: pass.value });
       locked = false; // password se khul gaya, ab fingerprint dobara na maango
+      enter();
       await load();
       sync().then(() => fetchRecent(true));
     }, 'main fpbtn'), lockFoot()));
@@ -123,11 +124,16 @@ function showLogin() {
   for (const field of [email, pass]) field.onkeydown = (e) => { if (e.key === 'Enter') document.querySelector('.login button.main').click(); };
 }
 
+function enter() {
+  document.body.classList.add('enter');
+  clearTimeout(enter.t);
+  enter.t = setTimeout(() => document.body.classList.remove('enter'), 650);
+}
 function drawTabs() {
   $('tabs').hidden = false;
   $('tabs').replaceChildren(...['diary', 'kharcha', 'udhaar', 'search'].map((t) =>
     h('button', { innerHTML: '<svg viewBox="0 0 24 24">' + ICONS[t] + '</svg>' + t[0].toUpperCase() + t.slice(1), className: tab === t ? 'on' : '',
-      onclick: () => { fromSearch = false; tab = t; person = null; editing = null; salary = 0; picked = [];
+      onclick: () => { enter(); fromSearch = false; tab = t; person = null; editing = null; salary = 0; picked = [];
         history.replaceState({ tab, person, editing, fromSearch }, ''); draw(); } })));
 }
 
@@ -253,7 +259,7 @@ function people() {
   return [
     header('Udhaar'),
     h('div', { className: 'pair' }, box('Lene hain', sumOf(totals.filter((n) => n > 0)), 'g'), box('Dene hain', sumOf(totals.filter((n) => n < 0)), 'r')),
-    names.map((name, i) => h('div', { className: 'card day', onclick: () => { person = name; pushNav(); draw(); } },
+    names.map((name, i) => h('div', { className: 'card day', onclick: () => { enter(); person = name; pushNav(); draw(); } },
       h('div', { className: 'av', textContent: name[0] }),
       h('div', { className: 'text' }, h('b', { className: 'name', textContent: name }),
         h('div', { className: 'mute', textContent: totals[i] > 0 ? 'Ny deny hai' : totals[i] < 0 ? 'Ky mery paas' : 'Hisaab clear' })),
@@ -404,6 +410,7 @@ addEventListener('popstate', (e) => {
 });
 history.replaceState({ tab, person: null, editing: null, fromSearch: false }, '');
 function boot() {
+  enter();
   touch(true);
   // server jagne ka intezar kiye baghair phone ki copy foran dikhao (taaza data aate hi badal jayega)
   const copy = cachedMoney();
@@ -464,7 +471,7 @@ function svgBox(inner, vb, w, hh, cls) {
   s.setAttribute('viewBox', vb);
   if (w) { s.setAttribute('width', w); s.setAttribute('height', hh); }
   if (cls) s.setAttribute('class', cls);
-  if (cls === 'lk-bg') s.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  if (cls === 'lk-bg') s.setAttribute('preserveAspectRatio', 'none');
   s.setAttribute('aria-hidden', 'true');
   s.innerHTML = inner;
   return s;

@@ -16,7 +16,7 @@ async function searchPage() {
       const r = await api('/api/search?q=' + encodeURIComponent(query) + '&from=' + shown);
       if (mine !== turn) return;
       const forms = r.forms || [];
-      list.append(...r.results.map((x) => h('div', { className: 'card', onclick: () => {
+      list.append(...r.results.map((x) => h('div', { className: 'card hit', onclick: () => {
         if (x.type === 'diary') return openNote(x.date, query);
         fromSearch = true; tab = x.type; person = x.person || null; pushNav(); load();
       } }, h('div', { className: 'mute', textContent: (x.date ? title(x.date) + ' · ' : '') + x.type }),
