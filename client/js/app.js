@@ -59,6 +59,10 @@ function amountOf(text) {
 
 const LINE = {
   lock: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  finger: '<path d="M18.9 7a8 8 0 0 1 1.1 5v1a6 6 0 0 0 .8 3"/><path d="M8 11a4 4 0 0 1 8 0v1a10 10 0 0 0 2 6"/><path d="M12 11v2a14 14 0 0 0 2.5 8"/><path d="M8 15a18 18 0 0 0 1.8 6"/><path d="M4.9 19a22 22 0 0 1-.9-7v-1a8 8 0 0 1 12-6.95"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/>',
+  shield: '<path d="M12 2.5l7.5 3v6c0 4.7-3.1 8.4-7.5 10-4.4-1.6-7.5-5.3-7.5-10v-6z"/><rect x="9" y="10.5" width="6" height="5" rx="1.2"/><path d="M10.2 10.5V9a1.8 1.8 0 0 1 3.6 0v1.5"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.5 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
 };
@@ -91,19 +95,30 @@ function passBox(pass) {
   return h('div', { className: 'passbox' }, pass, show);
 }
 
+function lockTile() {
+  const t = h('div', { className: 'lk-tile' });
+  t.append(svgBox(LOCK_ART, '0 0 120 120', 98, 98));
+  return t;
+}
+function lockFoot() {
+  return h('div', { className: 'lk-foot' }, h('div', { className: 'lk-shield' }, lineIcon('shield', 44)), svgBox(TAG_ART, '0 0 471 78', 0, 0, 'lk-tag'), svgBox(SWOOSH, '0 0 180 10', 0, 0, 'lk-swoosh'));
+}
 function showLogin() {
   if (document.querySelector('.login input')) return; // likha hua na mite (lock screen mein input nahi, wahan login dikhana hai)
   $('tabs').hidden = true;
   const email = input('Email', '', 'email');
   const pass = input('Password', '', 'password');
-  $('app').replaceChildren(h('div', { className: 'login' }, h('div', { className: 'logo', textContent: '🔐' }),
-    h('h1', { textContent: 'Meri diary' }), h('p', { className: 'mute', textContent: 'Sirf aap ke liye' }), email, passBox(pass),
+  const field = (icon, el) => h('div', { className: 'lk-field' }, lineIcon(icon, 22), el);
+  $('app').replaceChildren(h('div', { className: 'login lockscreen' }, svgBox(BG_ART, '0 0 831 1893', 0, 0, 'lk-bg'), lockTile(),
+    h('h1', null, 'Meri ', h('span', { textContent: 'Diary' })),
+    h('div', { className: 'lk-sub' }, h('span', { textContent: 'Sirf aap ke liye' })),
+    field('mail', email), field('lock', passBox(pass)),
     button('Kholo', async () => {
       await api('/api/login', { email: email.value, password: pass.value });
       locked = false; // password se khul gaya, ab fingerprint dobara na maango
       await load();
       sync().then(() => fetchRecent(true));
-    }, 'main wide')));
+    }, 'main fpbtn'), lockFoot()));
   // 5. Enter se bhi login
   for (const field of [email, pass]) field.onkeydown = (e) => { if (e.key === 'Enter') document.querySelector('.login button.main').click(); };
 }
@@ -442,15 +457,52 @@ function lockChips() {
 // fingerprint lagi ho to app khulte/wapas aate waqt pehle wahi maango, net ho ya na ho
 function lockScreen() {
   $('tabs').hidden = true;
-  $('app').replaceChildren(h('div', { className: 'login' }, h('div', { className: 'logo', textContent: '🔒' }),
-    h('h1', { textContent: 'Meri diary' }), h('p', { className: 'mute', textContent: 'Fingerprint laga kar kholein' }),
-    button('👆 Fingerprint', async () => { await fpUnlock(); locked = false; boot(); }, 'main wide'),
-    navigator.onLine && button('Code likhein', async () => {
-      const pin = await askPin('Kholne ke liye code');
-      if (!pin) return;
-      await api('/api/unlock', { pin });
-      locked = false; boot();
-    }, 'wide')));
+  $('app').replaceChildren(lockView());
+}
+function svgBox(inner, vb, w, hh, cls) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', vb);
+  if (w) { s.setAttribute('width', w); s.setAttribute('height', hh); }
+  if (cls) s.setAttribute('class', cls);
+  if (cls === 'lk-bg') s.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = inner;
+  return s;
+}
+const LOCK_ART = '<defs><linearGradient id="lkb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27d"/><stop offset=".45" stop-color="#ffbd10"/><stop offset="1" stop-color="#ef8300"/></linearGradient><linearGradient id="lks" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef3ff"/><stop offset=".5" stop-color="#97abd2"/><stop offset="1" stop-color="#5f77a8"/></linearGradient><linearGradient id="lkp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6f3ff"/><stop offset="1" stop-color="#b9acf0"/></linearGradient></defs>' +
+  '<g transform="rotate(14 90 56)"><rect x="66" y="22" width="44" height="58" rx="7" fill="url(#lkp)"/><path d="M75 36h26M75 46h26M75 56h26M75 66h15" stroke="#7b66e0" stroke-width="3.4" stroke-linecap="round"/></g>' +
+  '<path d="M37 60V45a21 21 0 0 1 42 0v15" fill="none" stroke="url(#lks)" stroke-width="11" stroke-linecap="round"/><path d="M43 52V45a15 15 0 0 1 12-14.6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.6" stroke-linecap="round"/>' +
+  '<rect x="23" y="57" width="70" height="55" rx="14" fill="url(#lkb)"/><rect x="28" y="60" width="60" height="15" rx="7.5" fill="#fff" opacity=".28"/><rect x="23" y="97" width="70" height="15" rx="9" fill="#c46a00" opacity=".35"/>' +
+  '<circle cx="58" cy="82" r="8.5" fill="#3a2200"/><path d="M53.5 87h9l3 17h-15z" fill="#3a2200"/>';
+const DOTS = '<g fill="#fff"><circle cx="6" cy="6" r="4.6"/><circle cx="21" cy="6" r="4.6"/><circle cx="36" cy="6" r="4.6"/><circle cx="6" cy="21" r="4.6"/><circle cx="21" cy="21" r="4.6"/><circle cx="36" cy="21" r="4.6"/></g>';
+const BG_ART = '<defs><linearGradient id="bga" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a4bff"/><stop offset="1" stop-color="#2a1278"/></linearGradient><linearGradient id="bgc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b3cff" stop-opacity=".26"/><stop offset="1" stop-color="#6b3cff" stop-opacity="0"/></linearGradient><linearGradient id="bgb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a2bdc"/><stop offset="1" stop-color="#27106c"/></linearGradient></defs><rect width="831" height="1893" fill="#05040c"/>' +
+  '<path d="M0 0H430C395 60 340 105 255 135C150 172 55 215 0 330Z" fill="url(#bga)"/><path d="M0 0H430C395 60 340 105 255 135C150 172 55 215 0 330" fill="none" stroke="#a678ff" stroke-opacity=".7" stroke-width="3"/><path d="M0 0H325C298 52 235 90 150 114C75 137 25 185 0 245Z" fill="#2b1280" opacity=".8"/>' +
+  '<path d="M831 370C745 410 690 480 668 570C660 650 710 730 831 800Z" fill="url(#bgc)"/><path d="M831 370C745 410 690 480 668 570" fill="none" stroke="#7a4cff" stroke-opacity=".5" stroke-width="2"/>' +
+  '<g transform="translate(0 70)"><path d="M831 1470C770 1560 730 1650 650 1710L831 1710Z" fill="#4a22c9" opacity=".35"/><path d="M0 1893V1760C120 1690 260 1650 430 1700C600 1750 720 1700 831 1560V1893Z" fill="url(#bgb)"/><path d="M0 1893V1830C150 1770 330 1740 500 1790C640 1830 760 1790 831 1730V1893Z" fill="#2a1270" opacity=".9"/><path d="M0 1760C120 1690 260 1650 430 1700C600 1750 720 1700 831 1560" fill="none" stroke="#8b5cff" stroke-opacity=".55" stroke-width="2"/></g>';
+const TAG_ART = '<defs><linearGradient id="tgg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#cdb8ff"/><stop offset="1" stop-color="#8f63ff"/></linearGradient></defs><path fill="url(#tgg)" d="M23 76q-4 0-6-2q-3-1-3-3q0-2 2-4q1-2 5-3q6-3 13-4q6 0 13 0q2-3 4-7q1-4 2-8q1-5 2-9q-1 3-2 6q-2 3-5 6q-2 3-5 5q-3 2-7 2q-3 0-5-1q-2-2-2-5q0-1 0-1q0-1 0-1q1-3 2-7q2-3 4-6q2-4 3-7q2-3 4-6q1-3 2-6q1-3 1-5q0-2-1-4q0-1-2-2q-2-1-6-1q-4 0-8 1q-4 2-8 5q-4 3-7 7q-4 4-5 8q-1 2-2 5q0 2 0 4q0 3 1 5q1 2 3 3q2 1 4 1q2 0 4 0q2-1 4-3q2-1 4-3q1-3 2-5q0-2 0-4q0-1 0-3q-1-1-3-1q-1 0-2 1q0 0 0 0q0 0-1 0q0 0 0-1q0 0 0 0q1 0 1 0q2-1 3-1q2 0 4 2q1 1 1 3q0 3-2 6q-1 3-4 6q-3 2-7 4q-2 1-4 1q-3 0-6-2q-3-1-4-4q-2-3-2-7q0-2 1-4q0-2 2-5q2-4 5-8q4-4 8-7q5-3 9-4q5-2 9-2q2 0 3 1q2 0 3 0q3 2 5 4q1 3 1 6q0 3-1 7q-2 4-4 8q-2 3-4 7q-2 4-3 7q-2 3-2 6q0 1 0 1q-1 1-1 2q0 2 1 3q2 1 3 1q3 0 5-2q3-2 5-5q2-2 4-5q1-3 3-6q1-4 2-6q1-3 2-5q0-1 1-1q1-1 1-1q1 0 1 1q0 0 0 1q0 1 0 4q-1 3-2 7q-1 5-3 9q-1 4-3 8q-1 4-3 7q2 0 4 0q2 0 5-1q2 0 4-1q2 0 4-1q1-2 1-3l0-1q0 0 0 0q0 0 1 1q0 0 0 0q0 0 0 1q0 1-1 2q-1 2-4 3q-2 1-6 1q-4 0-9 0q-3 5-7 8q-5 3-10 5q-2 1-4 2q-3 0-5 0zM24 74q1 0 4 0q2 0 4-1q4-2 8-4q4-3 6-8q-4 0-8 1q-4 0-8 1q-4 1-8 3q-2 2-4 3q-1 1-1 2q0 2 2 3q2 0 5 0zM66 52q-3 0-4-2q-1-2-1-4q0-2 1-5q1-3 3-5q1-2 3-4q3-1 5-1q2 0 3 2q1 1 1 4q0 2 0 4q-1 2-2 4q1 0 2 0q2 0 3-1q1-1 3-4q0 0 0 1q-1 3-2 4q-2 1-4 1q-1 0-2-1q-2 3-4 5q-3 2-5 2zM67 51q1 0 3-1q1-2 2-3q1-2 2-3q-1-1-1-2q-1-1-1-2q0-1 1-1q1-1 1-1q1 0 2 1q0-1 0-1q0-1 0-2q0-1-1-2q0-1-1-1q-2 0-3 1q-1 1-3 3q-1 2-2 4q-1 2-1 3q0 2 0 3q0 2 0 3q1 1 2 1zM84 52q0 0-1 0q-1-1-2-1q-1-1-1-3q0-1 1-3q1-2 2-4q0 0 0-1q0 0 0-1q1-1 1-2q1-1 2-3q0-1 1-1q0-2 2-2l4 0q-1 1-2 2q-1 1-2 3q0 0-1 1q0 1-1 2q0 2-1 3q-1 1-1 2q-1 2-1 3q0 1 0 2q0 2 1 2q1 0 3-3q2-2 4-4q1-3 3-6q1-3 2-5q1-2 3-2l3 0q-1 1-3 3q-1 3-3 6q0 1-1 2q0 2-1 3q0 2 0 3q0 2 1 2q2 0 4-2q2-3 4-8q0 0 1 0q0 1 0 1q-1 2-2 3q-1 2-2 4q-1 2-3 3q-1 1-3 1q-1 0-2-1q-1-1-1-3q0-2 0-4q-1 2-2 4q-1 2-3 3q-1 1-3 1zM104 40q0-1 1-3q1-2 2-5q1-3 1-5q0-1 1-2q0 0 1 0q1 0 1 1q1 0 1 2q0 1-1 3q-1 1-2 2q0 0 1 0q0 0 1 0q3 0 6 0q0 0 0 0q0 1-1 2q0 1 0 2q-1 1-1 2q-1 2-2 3q-1 2-1 4q-1 2-1 3q0 1 1 1q1 0 3-2q2-3 5-8q0 0 0 1q0 2-1 3q-1 2-3 4q-1 2-2 3q-2 1-3 1q-1 0-2-1q-1-1-1-3q0-2 0-4q1-1 2-3q1-1 1-3q1-1 1-2q0-1-1-1q-2-1-4-1q-1 3-1 4q-1 2-1 3q-1 0-1-1zM145 54q-1 0-2 0q-4 0-6-2q-2-2-2-4q0-2 2-4q2-2 6-2q1 0 3 1q1 0 2 0q1 0 1 1q0 0 0 0q-1 0-1 0q-1 0-2 0q-1-1-1-1q-3 0-4 2q-2 1-2 3q0 2 2 3q1 1 4 1q4 0 7-1q3-2 6-5q3-3 6-7q2-4 5-9q2-5 5-10q3-5 7-9q1-1 1-2q1-1 2-1q-2-1-4-1q-2 0-4 0q-4 0-6 0q-3 0-6 1q-3 0-6 2q-4 1-7 3q-3 1-5 4q-3 3-3 6q0 0 0 1q0 0 0 0q0 3 1 5q2 2 5 2q2 0 3-1q2-1 4-3q1-2 2-4q0 0 0 0q0 0 0 0q0 3-1 5q-2 2-4 3q-2 1-4 1q-3 0-5-1q-2-1-3-3q-1-2-1-5q0-3 1-6q2-2 5-4q2-2 6-4q3-1 6-2q3-1 6-1q3 0 6-1q2 0 5 0q3 0 6 0q2 1 5 1q1-1 2-1q1-1 2-1q1-1 1-1q1 0 1 0q0 1-1 1q-1 1-1 1q-1 1-2 2q4 1 7 3q4 2 5 4q1 2 1 5q0 2-1 5q-2 3-5 5q-2 2-6 4q-3 2-6 3q-3 0-6 1q-3 0-6 0q0 0-1 0q0 0 0 0q-2 3-5 6q-2 2-5 5q-3 3-7 5q-4 1-8 1zM170 36q3 0 5-1q3 0 6-1q5-1 9-4q3-3 5-6q3-3 3-6q0-2-1-4q-1-2-3-3q-2-1-3-2q-2-1-4-1q-3 4-6 9q-2 5-5 9q-3 5-6 10zM199 52q-3 0-4-1q-2-2-2-5q0-2 1-5q1-3 3-5q2-2 4-4q2-1 4-1q2 0 3 0q1 1 1 2q0 2-1 4q-2 2-4 3q-1 1-2 1q-1 1-3 1q-1 1-2 1q0 0-1 2q0 1 0 2q0 2 1 3q0 1 2 1q2 0 4-1q1-1 3-3q1-2 2-4q1-1 2-3q0 0 0 1q0 2-1 4q-1 2-3 3q-1 2-3 3q-2 1-4 1zM197 42q1 0 3-1q2-1 4-2q1-1 2-3q1-2 1-3q0-1-1-1q-1 0-2 1q-1 1-3 3q-1 2-2 3q-1 2-2 3zM210 40q0-1 1-3q1-2 1-5q1-3 2-5q0-1 0-2q1 0 1 0q1 0 2 1q1 0 1 2q0 1-1 3q-1 1-3 2q1 0 1 0q1 0 2 0q3 0 5 0q1 0 1 0q0 1-1 2q0 1-1 2q0 1-1 2q-1 2-1 3q-1 2-2 4q0 2 0 3q0 1 1 1q1 0 3-2q2-3 4-8q1 0 1 1q-1 2-2 3q-1 2-2 4q-1 2-3 3q-1 1-2 1q-2 0-3-1q-1-1-1-3q0-2 1-4q1-1 1-3q1-1 2-3q1-1 1-2q0-1-2-1q-1-1-3-1q-1 3-2 4q0 2-1 3q-1 0 0-1zM226 52q-2 0-4-1q-1-2-1-3q0-2 1-3q0-1 1-1l0 0q2-3 3-5q1-3 3-6q1-2 2-3q2-2 4-2q0 0 1 0q1 1 1 1q0 1-1 1q0 0 0-1q-1 0-1 0q-1 0-2 2q-1 1-1 2q0 2 1 3q0 2 1 3q1 1 1 2q1 1 1 3q0 3-1 4q-2 2-3 3l0 0q3 0 5-3q2-3 4-8q1 0 1 1q-1 3-3 5q-1 3-3 4q-2 2-5 2q-1 0-2 0q-1 0-3 0zM225 46q0 1 1 3q1 1 3 2q1-1 2-3q1-2 1-4q0-2-1-4q0-1 0-3q-1-2-1-3q0 0 0-1q0 0 0 0q-1 1-2 3q-1 3-2 5q-1 2-2 3q1 0 1 2zM223 49q0 1 1 2q1 0 2 0q1 0 1 0q-1-1-2-2q-1-1-1-3q0 1 0 2q-1 0-1 1zM245 52q-3 0-4-2q-1-2-1-4q0-2 1-5q1-3 2-5q2-2 4-4q2-1 4-1q3 0 4 2q1 1 1 4q0 2 0 4q-1 2-2 4q1 0 2 0q2 0 3-1q1-1 2-4q1 0 1 1q-1 3-2 4q-2 1-4 1q-2 0-3-1q-1 3-4 5q-2 2-4 2zM246 51q1 0 2-1q2-2 3-3q1-2 1-3q-1-1-1-2q0-1 0-2q0-1 1-1q0-1 1-1q1 0 1 1q1-1 1-1q0-1 0-2q0-1-1-2q0-1-2-1q-1 0-2 1q-2 1-3 3q-1 2-2 4q-1 2-1 3q-1 2-1 3q0 2 1 3q0 1 2 1zM256 52q2-4 4-8q2-4 4-8q1-3 2-3q1-1 2-1q1 0 1 0q1 0 1 0q1 0 1 0q-1 0-2 2q-2 2-3 5q-2 2-3 4q2-1 3-2q1-2 3-3q1-1 3-3q2-1 4-2q2-1 3-1q0 0 1 0q0 0-1 1q-1 2-2 3q-1 2-2 4q-1 3-2 5q0 1-1 3q0 1 0 1q0 1 1 1q0 1 0 1q1 0 3-1q1-1 2-3q1-1 2-3q1-2 2-4q0 0 0 1q0 2-1 4q-1 1-2 3q-2 2-3 3q-2 1-3 1q-2 0-3-1q-1 0-1-3q0 0 0-1q0-1 0-2q1-1 1-2q1-2 3-4q0-1 0-1q0-1 0-1q0 0 0 0q-1 0-2 0q-1 1-3 2q-1 2-3 4q-2 3-5 8q0 1-1 1q0 0-1 0q-1 0-1 0q-1 0-1 0zM295 52q-2 0-3-1q-1 0-1-3q0-1 0-2q1-1 1-2q-1 1-2 3q-1 1-2 2q-1 1-2 2q-2 1-3 1q-1 0-2-1q-1-2-1-4q0-2 1-5q1-3 3-6q2-2 5-4q2-1 5-1q2 0 3 0q1 0 2 1q0 1 0 1q0 1 0 1q0 0-1 0q0-2-2-2q-1 0-3 1q-1 1-3 2q-2 2-4 4q-1 3-2 5q-1 2-1 4q0 2 1 2q2 0 3-1q1-1 3-3q1-2 2-4q1-2 2-3q1-1 1-2q1-2 3-2q0 0 1 1q1 0 1 0q-2 1-3 4q-1 2-2 5q-1 2-1 4q0 2 2 2q0 0 2-2q1-1 2-2q1-2 2-4q1-1 1-3q0 0 1 0q0 1 0 1q0 0 0 0q0 1-1 1q0 1-1 3q-1 2-2 3q-1 2-3 3q-1 1-2 1zM306 52q-2 0-3-1q-1-2-1-3q0-2 0-4q1-2 1-4q1-3 3-7q1-4 3-7q2-4 3-7q2-2 3-4q2-1 3-1q1 0 2 1q0 1 0 2q0 1 0 2q0 2-1 3q-2 5-5 10q-3 4-8 8q0 2-1 4q0 2 0 3q0 4 2 4q2 0 5-3q2-3 4-8q0 0 0 1q1 0 1 0q-1 2-2 4q-1 1-2 3q-2 2-3 3q-2 1-4 1zM307 38q2-2 4-5q2-3 4-6q2-3 3-6q0-1 1-2q0-1 0-1q0-1-1-1q0 0 0 0q-1 1-2 2q-1 1-2 4q-1 2-3 5q-1 3-2 6q-1 3-2 4zM343 55q-2 0-4-1q-3-1-4-2q-1-2-1-4q0-2 2-4q2-2 5-2q4 0 7 2q4 2 7 4q4-3 6-7q3-4 5-9q2-4 5-9q2-4 5-8q1-1 1-2q1 0 1-1q-3-2-6-3q-4-1-8-1q-5 0-9 1q-5 2-8 4q-3 2-4 4q-2 3-2 6q0 2 1 4q1 2 3 3q1 0 3 0q2 0 3 0q2-1 3-2q1-2 1-3q1-1 1-2q0 0 0 0q1 0 1 1q0 2-2 4q-1 2-3 3q-3 1-5 1q-2 0-5-1q-2-1-3-3q-1-2-1-5q0-4 2-7q2-3 6-5q3-3 8-4q5-1 10-1q4 0 8 1q4 1 8 3q2-2 3-3q2-1 4-2q0 0 1 0q0 0 0 0q0 0-1 1q-1 1-2 3q-1 1-2 3q3 2 6 5q3 4 5 8q1 4 1 9q0 5-1 9q-2 4-5 6q-3 3-7 4q-4 1-8 1q-5 0-10-1q-4-1-8-3q-3 2-6 3q-3 2-7 2zM379 18q-2 2-3 5q-2 3-4 7q-3 3-5 7q-2 3-5 7q-2 3-4 5q3 1 7 2q3 2 8 2q6 0 10-3q4-2 6-6q2-4 2-9q0-7-2-12q-3-5-8-9q0 1-1 2q-1 2-1 2zM343 53q3 0 6-1q3-2 5-3q-3-2-6-3q-4-2-6-2q-2 0-3 1q-1 2-1 3q0 2 1 3q2 2 4 2zM400 52q-2 0-3-1q-1-2-1-3q0-1 0-2q0-1 1-2l4-10q0-1 0-1q0-1-1-1q0 0 0-1l3 0q1 0 2 1q0 0 0 0q0 0 0 1q-1 2-2 4q-1 2-2 5q-1 2-2 4q0 2 0 3q0 1 0 1q0 1 1 1q2 0 3-1q1-1 2-3q1-1 2-3q1-2 2-4q0 0 0 1q0 1-1 3q-1 2-2 4q-2 2-3 3q-2 1-3 1zM405 28q-1 0-1-1q-1-1-1-1q0-1 1-2q1-1 2-1q1 0 1 0q1 1 1 2q0 1-1 2q-1 1-2 1zM422 52q-2 0-3-1q-1 0-1-3q0-1 0-2q1-1 1-2q-1 1-2 3q-1 1-2 2q-1 1-2 2q-1 1-3 1q-1 0-2-1q-1-2-1-4q0-2 1-5q1-3 3-6q2-2 5-4q2-1 5-1q2 0 3 0q1 0 2 1q0 1 0 1q0 1 0 1q0 0-1 0q0-2-2-2q-1 0-3 1q-1 1-3 2q-2 2-4 4q-1 3-2 5q-1 2-1 4q0 2 1 2q2 0 3-1q1-1 3-3q1-2 2-4q1-2 2-3q1-1 1-2q1-2 3-2q0 0 1 1q1 0 1 0q-2 1-3 4q-1 2-2 5q-1 2-1 4q0 2 2 2q1 0 2-2q1-1 2-2q1-2 2-4q1-1 1-3q0 0 1 0q0 1 0 1q0 0 0 0q0 1-1 1q0 1-1 3q-1 2-2 3q-1 2-3 3q-1 1-2 1zM430 40q1-1 2-3q0-2 1-5q1-3 1-5q1-1 1-2q1 0 1 0q1 0 2 1q0 0 0 2q0 1-1 3q-1 1-2 2q0 0 1 0q1 0 1 0q3 0 6 0q0 0 0 0q0 1 0 2q-1 1-1 2q0 1-1 2q-1 2-2 3q-1 2-1 4q-1 2-1 3q0 1 1 1q2 0 4-2q2-3 4-8q0 0 0 1q0 2-1 3q-1 2-2 4q-2 2-3 3q-1 1-3 1q-1 0-2-1q-1-1-1-3q0-2 0-4q1-1 2-3q1-1 2-3q0-1 0-2q0-1-1-1q-1-1-3-1q-2 3-2 4q-1 2-1 3q-1 0-1-1zM437 71q-3 0-4-1q-1-1-1-3q0-3 2-5q1-2 4-3q3-2 7-3q4-1 8-2q1-2 2-4q1-3 2-5q1-3 1-4q-1 1-2 3q-1 2-2 4q-2 2-3 3q-2 1-4 1q0 0-1 0q-1-1-2-1q0-1 0-3q0-1 1-3q0-2 1-4q0 0 0 0q0 0 0-1q0 0 0-1q1-1 2-3q0-1 1-2q1-2 1-2q1-1 2-1l4 0q-1 1-1 1q-1 0-2 1q-1 3-2 6q-2 2-3 5q-1 2-1 3q0 1 0 2q0 2 1 2q2 0 4-3q1-2 3-4q2-3 3-6q2-3 3-5q1-2 2-2l4 0q-2 1-3 3q-1 2-2 5q-1 4-2 7q-2 4-3 7q3-1 5-2q2-2 3-4q2-3 4-7q0 0 0 1q-1 3-2 5q-1 2-3 4q-1 1-3 2q-2 2-5 3q-1 3-3 5q-2 3-4 6q-3 2-5 4q-3 1-7 1zM436 70q2 0 4-1q2-1 4-3q2-2 4-4q1-2 2-3q1-1 1-1q0-1 1-2q-3 1-7 2q-3 1-6 2q-3 1-4 4q-2 2-2 3q0 2 1 2q0 1 2 1z"/>';
+const SWOOSH = '<defs><linearGradient id="swg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f63ff" stop-opacity="0"/><stop offset=".5" stop-color="#a678ff"/><stop offset="1" stop-color="#8f63ff" stop-opacity="0"/></linearGradient></defs><path d="M2 8C40 1 100 1 178 6" fill="none" stroke="url(#swg)" stroke-width="3" stroke-linecap="round"/>';
+function lockView() {
+  const open = async () => { await fpUnlock(); locked = false; boot(); };
+  const enter = async () => {
+    const pin = await askPin('Kholne ke liye code');
+    if (!pin) return;
+    await api('/api/unlock', { pin });
+    locked = false; boot();
+  };
+  const fp = button('', open, 'fpbtn');
+  fp.append(lineIcon('finger', 38), h('i'), h('span', { textContent: 'Fingerprint' }));
+  const code = button('', enter, 'codebtn');
+  code.append(svgBox(DOTS, '0 0 42 27', 42, 27), h('span', { className: 'ct' }, h('b', { textContent: 'Code likhein' }), h('small', { textContent: '(4 Digit Pin)' })),
+    h('span', { className: 'go' }, lineIcon('arrow', 18)));
+  const rule = (text) => h('div', { className: 'lk-or' }, h('span', { textContent: text }));
+  const tile = h('div', { className: 'lk-tile' });
+  tile.append(svgBox(LOCK_ART, '0 0 120 120', 98, 98));
+  const online = navigator.onLine;
+  return h('div', { className: 'login lockscreen' }, svgBox(BG_ART, '0 0 831 1893', 0, 0, 'lk-bg'), tile,
+    h('h1', null, 'Meri ', h('span', { textContent: 'Diary' })),
+    h('div', { className: 'lk-sub' }, h('span', { textContent: 'Fingerprint laga kar kholein' })),
+    fp, online && rule('OR'), online && code,
+    h('div', { className: 'lk-foot' }, h('div', { className: 'lk-shield' }, lineIcon('shield', 44)), svgBox(TAG_ART, '0 0 471 78', 0, 0, 'lk-tag'), svgBox(SWOOSH, '0 0 180 10', 0, 0, 'lk-swoosh')));
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
