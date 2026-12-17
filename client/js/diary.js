@@ -49,7 +49,7 @@ async function diaryList() {
     list.append(...rows.map((r) => h('div', { className: 'card day', onclick: () => openNote(r.date) },
       h('div', { className: 'date' }, h('b', { textContent: String(Number(r.date.slice(8))) }), utc(r.date, { month: 'short', year: '2-digit' })),
       h('div', { className: 'text' }, h('div', { textContent: r.preview }),
-        h('div', { className: 'mute', textContent: utc(r.date, { weekday: 'long' }) + (r.locked ? ' · 🔒' : '') })))));
+        h('div', { className: 'mute', textContent: utc(r.date, { weekday: 'long' }) })))));
     if (rows.length) before = rows[rows.length - 1].date;
     more.hidden = rows.length < 30;
   }
