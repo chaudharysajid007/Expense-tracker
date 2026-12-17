@@ -47,7 +47,7 @@ async function diaryList() {
   async function next() {
     const rows = await api('/api/diary?before=' + before);
     list.append(...rows.map((r) => h('div', { className: 'card day', onclick: () => openNote(r.date) },
-      h('div', { className: 'date' }, h('b', { textContent: String(Number(r.date.slice(8))) }), utc(r.date, { month: 'short', year: '2-digit' })),
+      h('div', { className: 'date' + (r.flag ? ' flag' : '') }, h('b', { textContent: String(Number(r.date.slice(8))) }), utc(r.date, { month: 'short', year: '2-digit' })),
       h('div', { className: 'text' }, h('div', { textContent: r.preview }),
         h('div', { className: 'mute', textContent: utc(r.date, { weekday: 'long' }) })))));
     if (rows.length) before = rows[rows.length - 1].date;
@@ -114,16 +114,52 @@ function matcher(text, dict) {
 const stay = (props) => h('button', { type: 'button', onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(), ...props });
 
 // naam ke saath copy ka button, copy hone par tick
-function copyRow(label, text) {
-  let timer;
+function copyRow(label, text, mk) {
+  let timer, hold;
   const copy = stay({ className: 'copy', textContent: '📋', ariaLabel: label + ' copy karo', onclick: async () => {
+    if (hold && hold.held()) return; // lamba dabaya tha: copy nahi, sirf mark
     if (!text().trim()) return toast(label + ' khali hai', true);
     try { await navigator.clipboard.writeText(text()); } catch { return toast('Copy nahi hua', true); }
     copy.textContent = '✓';
     clearTimeout(timer);
     timer = setTimeout(() => (copy.textContent = '📋'), 1500);
   } });
+  if (mk) hold = holdMark(copy, mk);
   return h('div', { className: 'copyrow' }, h('span', { className: 'mute', textContent: label }), copy);
+}
+
+// Heading ke copy button ko lamba dabao to adhoori mark (laal), dobara lamba dabao to hat jaye
+function holdMark(btn, mk) {
+  let timer, held = false, working = false, x = 0, y = 0;
+  const paint = () => {
+    btn.classList.toggle('flag', Boolean(mk.note.flag));
+    btn.ariaLabel = 'Heading copy karo. Lamba dabao to adhoori mark' + (mk.note.flag ? ' (mark hai)' : '');
+  };
+  mk.paint = paint;
+  const stop = () => clearTimeout(timer);
+  const fire = async () => {
+    held = true;
+    if (working) return;
+    working = true;
+    navigator.vibrate?.(30);
+    const want = !mk.note.flag;
+    try {
+      if (mk.before) await mk.before();
+      await api('/api/diary-flag/' + mk.date, { flag: want });
+      mk.note.flag = want;
+      const copy = copyOf(mk.date);
+      if (copy) { try { keep('note-' + mk.date, { ...copy, flag: want }); } catch {} }
+      paint();
+      toast(want ? 'Adhoori mark ho gaya' : 'Mark hata diya');
+    } catch (e) { toast(e.offline ? 'Net nahi hai, baad mein mark karo' : e.message, true); }
+    working = false;
+  };
+  btn.addEventListener('pointerdown', (e) => { held = false; x = e.clientX; y = e.clientY; stop(); timer = setTimeout(fire, 600); });
+  btn.addEventListener('pointermove', (e) => { if (Math.abs(e.clientX - x) > 10 || Math.abs(e.clientY - y) > 10) stop(); });
+  for (const name of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(name, stop);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  paint();
+  return { held: () => { const was = held; held = false; return was; } };
 }
 
 // cursor hamesha upar wali patti aur neeche keyboard wali patti ke beech dikhe
@@ -168,6 +204,7 @@ async function readNote(date, note, query) {
   const body = h('div', { className: 'pre' });
   const count = h('span', { className: 'mute' });
   const find = input('Is din mein dhoondo', query);
+  const mk = { date, note };
   let marks = [], at = 0;
 
   const go = (step) => {
@@ -212,8 +249,10 @@ async function readNote(date, note, query) {
     h('div', { className: 'readbar' }, h('div', { className: 'buttons' }, button('← Wapas', () => history.back()), edit),
       h('div', { className: 'findbar' }, find, button('▲', () => go(-1)), button('▼', () => go(1)), count)),
     card(h('div', { textContent: title(date) + (note.locked ? ' 🔒' : '') }), h('div', { className: 'mute', textContent: weekday(date) }),
-      copyRow('Heading', () => note.heading), heading, h('hr'), copyRow('Diary', () => note.body), body));
+      copyRow('Heading', () => note.heading, mk), heading, h('hr'), copyRow('Diary', () => note.body), body));
   show();
+  // phone ki purani copy dikh rahi ho to nishan server se taaza karo
+  if (note.fromCopy) api('/api/diary/' + date).then((n) => { if (n.v) { note.flag = n.flag; mk.paint(); } }).catch(() => {});
 }
 
 // ---------- likhne wala mode ----------
@@ -380,7 +419,7 @@ function editNote(date, note, pin = '', query = '', start = 0) {
       }, 'main')),
       h('div', { className: 'findbar' }, find,
         h('button', { textContent: '▲', onclick: () => go(-1) }), h('button', { textContent: '▼', onclick: () => go(1) }), count)),
-    h('div', { className: 'editor' }, h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), copyRow('Heading', () => heading.value), layers[0].box, copyRow('Diary', () => body.value), layers[1].box, status,
+    h('div', { className: 'editor' }, h('b', { textContent: title(date) }), h('div', { className: 'mute', textContent: weekday(date) }), copyRow('Heading', () => heading.value, { date, note, before: () => save() }), layers[0].box, copyRow('Diary', () => body.value), layers[1].box, status,
       h('div', { className: 'buttons' },
         button('Select kiya lafz jodo', async () => { await linkWord(body); dict = await api('/api/dict').catch(() => dict); paint(); }))), bar);
 

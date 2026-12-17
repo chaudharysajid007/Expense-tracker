@@ -274,3 +274,13 @@ nav button:active { transform: none; box-shadow: none; background: rgba(124, 92,
 @media screen and (prefers-reduced-motion: no-preference) {
   .card.memory::before { box-shadow: 0 0 0 1px rgba(90, 230, 240, .95), 0 0 24px rgba(30, 200, 220, .45); }
 }
+/* step110: adhoori mark (laal date aur laal copy button) */
+.copyrow button.copy { position: relative; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+@media screen {
+  .card.day .date.flag { position: relative; background: rgba(190, 25, 35, .3); border-color: #ff3b30; color: #ffd9d4; box-shadow: 0 0 8px rgba(255, 60, 40, .5), inset 0 0 8px rgba(255, 60, 40, .2); }
+  .copyrow button.copy.flag { border-color: #ff3b30; background: rgba(190, 25, 35, .25); box-shadow: 0 0 8px rgba(255, 60, 40, .5), inset 0 0 6px rgba(255, 60, 40, .2); }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  @keyframes flagglow { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  .card.day .date.flag::after, .copyrow button.copy.flag::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 18px rgba(255, 85, 45, .98), inset 0 0 12px rgba(255, 70, 40, .45); will-change: opacity; animation: flagglow 1.6s ease-in-out infinite; }
+}

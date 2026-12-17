@@ -40,7 +40,7 @@ module.exports = (app) => {
     const rows = await (await notes()).find({ _id: { $lt: before } }).sort({ _id: -1 }).limit(30).toArray();
     res.json(rows.map((r) => {
       const n = decrypt(r.data, r._id);
-      return { date: r._id, locked: isLocked(r._id, n), preview: n.heading || n.body.slice(0, 90) };
+      return { date: r._id, locked: isLocked(r._id, n), preview: n.heading || n.body.slice(0, 90), flag: Boolean(r.flag) };
     }));
   });
 
@@ -51,20 +51,30 @@ module.exports = (app) => {
     const rows = await (await notes()).find({ _id: { $gte: from } }).sort({ _id: -1 }).toArray();
     res.json(rows.map((r) => {
       const n = decrypt(r.data, r._id);
-      return { date: r._id, v: r.v, heading: n.heading, body: n.body, done: Boolean(n.done), locked: isLocked(r._id, n) };
+      return { date: r._id, v: r.v, heading: n.heading, body: n.body, done: Boolean(n.done), locked: isLocked(r._id, n), flag: Boolean(r.flag) };
     }));
   });
 
   app.get('/api/diary/:date', async (req, res) => {
     const row = await (await notes()).findOne({ _id: req.params.date });
-    if (!row) return res.json({ v: 0, heading: '', body: '', locked: false });
+    if (!row) return res.json({ v: 0, heading: '', body: '', locked: false, flag: false });
     const n = decrypt(row.data, row._id);
-    res.json({ v: row.v, ...n, locked: isLocked(row._id, n) });
+    res.json({ v: row.v, ...n, locked: isLocked(row._id, n), flag: Boolean(row.flag) });
   });
 
   app.post('/api/unlock', (req, res) => {
     checkPin(req.body.pin);
     res.json({ ok: true });
+  });
+
+  // adhoori mark: sirf nishan, note ka text ya v nahi chhoota, is liye code nahi chahiye
+  app.post('/api/diary-flag/:date', async (req, res) => {
+    const { date } = req.params;
+    if (!realDate(date)) throw new Error('Tareekh ghalat');
+    if (typeof req.body.flag !== 'boolean') throw new Error('Mark ghalat hai');
+    const r = await (await notes()).updateOne({ _id: date }, req.body.flag ? { $set: { flag: true } } : { $unset: { flag: '' } });
+    if (!r.matchedCount) throw new Error('Yeh din abhi save nahi hua, pehle kuch likho');
+    res.json({ flag: req.body.flag });
   });
 
   app.post('/api/diary/:date', async (req, res) => {
@@ -87,7 +97,9 @@ module.exports = (app) => {
       catch (e) { if (e.code === 11000) throw new Error('Yeh note kahin aur badla gaya hai, dobara kholein'); throw e; }
     }
     else {
-      const r = await col.updateOne({ _id: date, v }, { $set: { v: v + 1, data } });
+      const change = { $set: { v: v + 1, data } };
+      if (done === true) change.$unset = { flag: '' }; // Done dabane par adhoori nishan hat jaye
+      const r = await col.updateOne({ _id: date, v }, change);
       if (!r.matchedCount) throw new Error('Dobara koshish karein');
     }
     require('./search').update(date, { heading: String(heading), body: String(body) });

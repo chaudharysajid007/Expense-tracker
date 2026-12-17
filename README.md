@@ -24,6 +24,7 @@
 - One note per day, with a heading for highlights
 - 🔒 Notes lock after **Done** or after two days; editing needs a PIN
 - 🔥 Writing streak with an animated flame
+- 🔴 **Adhoori mark**: long-press (about 0.6 s) the Heading copy button in a note to flag it as unfinished; the day turns red in the list. Long-press again to clear. No PIN needed, works on locked notes, needs internet, and **Done** clears it
 - 🕰️ "This day, one year ago" card — teal date-box with a history icon and its own glowing border
 - ⚡ Type `**` to add an expense, `##` to add an udhaar entry, without leaving the note
 
@@ -63,6 +64,7 @@
 - 💥 Buttons and tappable rows glow when pressed (red for delete buttons)
 - 💜 Diary, Kharcha and Udhaar cards have a slow, breathing glowing border, each on its own timing
 - 🔥 The streak flame flickers
+- 🔴 A flagged day glows red, flame-style (opacity only, so it stays light on battery)
 - 🔓 The lock icon on the login and lock screens pulses softly
 - 🫥 All motion switches off when the phone's **Reduce motion** setting is on
 - 🔋 Glow animates only opacity, so it stays light on the GPU and the battery

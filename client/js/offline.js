@@ -21,7 +21,7 @@ const daysAgo = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString('en-C
 function remember(date, n) {
   const from = daysAgo(KEEP_DAYS);
   for (const k of Object.keys(localStorage)) if (k.startsWith('note-') && k.slice(5) < from) localStorage.removeItem(k);
-  if (date >= from) { try { keep('note-' + date, { heading: n.heading, body: n.body, v: n.v, done: n.done, locked: n.locked ?? (n.done ? true : copyOf(date)?.locked) }); } catch {} }
+  if (date >= from) { try { keep('note-' + date, { heading: n.heading, body: n.body, v: n.v, done: n.done, locked: n.locked ?? (n.done ? true : copyOf(date)?.locked), flag: n.flag !== undefined ? n.flag : copyOf(date)?.flag }); } catch {} }
 }
 
 // net ho to peeche se saari 60 din ki copy utaaro (server hi asli malik hai)
@@ -37,7 +37,7 @@ async function fetchRecent(force) {
     let used = 0; // copies ke liye hadd, taake likhne ki jagah bachi rahe
     for (const r of rows) {
       if (draftOf(r.date)) continue; // phone ka likha, bhejna baqi
-      const copy = { heading: r.heading, body: r.body, v: r.v, done: r.done, locked: r.locked };
+      const copy = { heading: r.heading, body: r.body, v: r.v, done: r.done, locked: r.locked, flag: r.flag };
       used += JSON.stringify(copy).length;
       if (used > 2000000) break;
       try { keep('note-' + r.date, copy); } catch { break; }
@@ -91,7 +91,7 @@ async function pushNow(date, pin) {
   const now = draftOf(date);
   if (now && text(now) === text(d) && now.done === d.done) localStorage.removeItem('draft-' + date);
   else if (now) keep('draft-' + date, { ...now, v: r.v, base: { heading: send.heading, body: send.body } });
-  remember(date, { ...send, v: r.v });
+  remember(date, { ...send, v: r.v, flag: send.done ? false : undefined });
   return { v: r.v, merged };
 }
 let queue = Promise.resolve();
@@ -129,7 +129,7 @@ function offlineHome() {
     ...Object.keys(localStorage).filter((k) => k.startsWith('note-')).map((k) => k.slice(5)).sort().reverse().map((date) => {
       const n = copyOf(date) || {};
       return h('div', { className: 'card day', onclick: () => openNote(date) },
-        h('div', { className: 'date' }, h('b', { textContent: String(Number(date.slice(8))) }), utc(date, { month: 'short', year: '2-digit' })),
+        h('div', { className: 'date' + (n.flag ? ' flag' : '') }, h('b', { textContent: String(Number(date.slice(8))) }), utc(date, { month: 'short', year: '2-digit' })),
         h('div', { className: 'text' }, h('div', { textContent: n.heading || String(n.body || '').slice(0, 90) }),
           h('div', { className: 'mute', textContent: utc(date, { weekday: 'long' }) })));
     })].filter(Boolean));
