@@ -10,10 +10,10 @@ const { load, save, encrypt } = require('./store');
   const { diary, money } = JSON.parse(fs.readFileSync(file, 'utf8'));
   const col = (await connect()).collection('diary');
   let missing = 0;
-  for (const { date, flag, ...note } of diary) {
+  for (const { date, flag: adhoori, ...note } of diary) { // "flag" naam upar --save ke liye pehle se hai
     if (await col.findOne({ _id: date })) continue;
     missing++;
-    if (flag === '--save') await col.insertOne({ _id: date, v: 1, data: encrypt(note, date), ...(flag ? { flag: true } : {}) });
+    if (flag === '--save') await col.insertOne({ _id: date, v: 1, data: encrypt(note, date), ...(adhoori ? { flag: true } : {}) });
   }
   const { v, d } = await load();
   // khali samjho jab kharcha/udhaar/salary kuch bhi na ho, sirf v===0 dekhna kaafi nahi (ek khali 'dictReady' record ban sakta hai)
