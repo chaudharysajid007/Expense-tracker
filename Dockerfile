@@ -1,5 +1,5 @@
 # Koyeb ke buildpack builder ki jagah seedha Docker se build (step112)
-FROM node:24-slim
+FROM public.ecr.aws/docker/library/node:24-slim
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
