@@ -151,7 +151,7 @@ Open `http://localhost:3000` 🎉
 
 ## ☁️ Deploy
 
-Any Node host works (built and tested on Koyeb).
+Any Node host works (built and tested on Koyeb). A `Dockerfile` is included: on Koyeb choose the **Dockerfile** builder (Settings, Build) if the buildpack builder fails.
 
 1. Point it at this repo — the root `package.json` installs the server and `npm start` runs it (Node 24)
 2. Add the same three environment variables: `MONGODB_URI`, `DATA_KEY`, `NOTE_PIN`

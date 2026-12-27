@@ -1,0 +1,12 @@
+.git
+node_modules
+server/node_modules
+.env
+server/.env
+data.json
+data.json.*
+kharcha-backup*
+*.pdf
+README.md
+Dockerfile
+.dockerignore
